@@ -1,0 +1,796 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Painel de Auditoria de Internações</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #F8FAFC; --card: #FFFFFF; --ink: #0F172A; --ink-2: #475569;
+  --border: #E2E8F0; --muted: #EEF2F7; --primary: #1E40AF; --on-primary: #FFFFFF;
+  --grid: #E7E7E7; --axis: #C2C2C2;
+  --s-normal: #257DE0; --s-atencao: #E89A00; --s-longa: #DC3C3D;
+  --ok: #0AAC23; --ring: #1E40AF;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #0B1220; --card: #111827; --ink: #E5E7EB; --ink-2: #9CA3AF;
+    --border: #243044; --muted: #1A2436; --primary: #60A5FA; --on-primary: #0B1220;
+    --grid: #26324A; --axis: #47556E;
+    --s-normal: #338CED; --s-atencao: #D28E05; --s-longa: #DC3C3D;
+    --ok: #0AAC23; --ring: #93C5FD;
+  }
+}
+* { box-sizing: border-box; }
+html { font-size: 15px; }
+body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.5;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif; }
+.wrap { max-width: 1440px; margin: 0 auto; padding: 16px 20px 40px; }
+header.topo { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline;
+  justify-content: space-between; margin-bottom: 12px; }
+h1 { font-size: 1.35rem; margin: 0; font-weight: 650; letter-spacing: -.01em; }
+.sub { color: var(--ink-2); font-size: .9rem; }
+h2 { font-size: .95rem; margin: 0 0 2px; font-weight: 650; }
+.nota { color: var(--ink-2); font-size: .82rem; margin: 0 0 8px; }
+
+.filtros { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: end;
+  background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+  padding: 10px 12px; margin-bottom: 12px; }
+.campo { display: flex; flex-direction: column; gap: 3px; min-width: 150px; flex: 1 1 150px; }
+.campo label { font-size: .75rem; color: var(--ink-2); font-weight: 600; }
+select, input[type=search], button { font: inherit; color: var(--ink); }
+select, input[type=search] { height: 36px; padding: 0 10px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--card); width: 100%; }
+button { cursor: pointer; }
+.btn { height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--muted); font-weight: 600; transition: background .15s; }
+.btn:hover { background: var(--border); }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px; margin-bottom: 12px; }
+.kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+  padding: 10px 14px; }
+.kpi .rot { font-size: .78rem; color: var(--ink-2); font-weight: 600; }
+.kpi .val { font-size: 1.85rem; font-weight: 650; line-height: 1.15; }
+.kpi .det { font-size: .8rem; color: var(--ink-2); min-height: 1.2em; }
+
+.graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 540px), 1fr));
+  gap: 10px; margin-bottom: 12px; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+  padding: 12px 14px; min-width: 0; }
+svg { display: block; width: 100%; max-width: 720px; height: auto; overflow: visible; }
+svg text { fill: var(--ink-2); font-size: 11px; font-family: inherit; }
+svg text.forte { fill: var(--ink); font-weight: 600; }
+.legenda { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .8rem;
+  color: var(--ink-2); margin-bottom: 6px; }
+.legenda i { display: inline-block; width: 10px; height: 10px; border-radius: 3px;
+  margin-right: 5px; vertical-align: -1px; }
+.clicavel { cursor: pointer; }
+.clicavel:hover .fundo, .clicavel:focus-visible .fundo { fill: var(--muted); }
+.fundo { fill: transparent; }
+.btn.primario { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+.btn.primario:hover { filter: brightness(1.1); background: var(--primary); }
+.btn[disabled] { opacity: .6; cursor: progress; }
+.topo .acoes { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.aviso { border: 1px solid var(--border); border-left: 4px solid var(--primary);
+  background: var(--card); border-radius: 8px; padding: 8px 12px; margin-bottom: 12px;
+  font-size: .9rem; }
+.aviso.erro { border-left-color: var(--s-longa); }
+.aviso[hidden] { display: none; }
+.etiqueta { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .78rem;
+  font-weight: 650; background: var(--primary); color: var(--on-primary); }
+.etiqueta[hidden] { display: none; }
+dialog { border: 1px solid var(--border); border-radius: 12px; padding: 0; color: var(--ink);
+  background: var(--card); width: min(940px, 96vw); max-height: 94vh; }
+dialog::backdrop { background: rgba(15, 23, 42, .55); }
+.dlg-topo { padding: 14px 18px 10px; border-bottom: 1px solid var(--border); }
+.dlg-topo h2 { font-size: 1.1rem; }
+.dlg-corpo { padding: 12px 18px; overflow: auto; max-height: calc(94vh - 170px); }
+.dlg-pe { padding: 10px 18px; border-top: 1px solid var(--border); display: flex;
+  flex-wrap: wrap; gap: 10px; justify-content: flex-end; align-items: center; }
+.dlg-corpo h3 { font-size: .9rem; margin: 16px 0 6px; }
+.grade2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 10px 14px; }
+textarea, input[type=text], input[type=date] { font: inherit; color: var(--ink); width: 100%;
+  padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); }
+input[type=text], input[type=date] { height: 36px; }
+textarea { resize: vertical; min-height: 64px; }
+.item { border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 8px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 10px;
+  align-items: end; }
+.item .larga { grid-column: 1 / -1; }
+.item .acoes-item { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn.pequeno { height: 32px; padding: 0 10px; font-size: .82rem; }
+.erro-dlg { color: var(--s-longa); font-weight: 600; flex: 1 1 260px; font-size: .88rem; }
+.erro-dlg[hidden] { display: none; }
+.vazio { color: var(--ink-2); font-size: .88rem; padding: 18px 0; text-align: center; }
+
+.abas { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--border);
+  margin-bottom: 10px; }
+.aba { min-height: 40px; padding: 6px 14px; border: 0; background: none; font-weight: 600;
+  color: var(--ink-2); border-bottom: 2px solid transparent; margin-bottom: -1px;
+  transition: color .15s; }
+.aba:hover { color: var(--ink); }
+.aba[aria-selected=true] { color: var(--primary); border-bottom-color: var(--primary); }
+.aba .n { font-weight: 500; color: var(--ink-2); }
+.rolagem { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .87rem; }
+th, td { padding: 6px 10px; text-align: left; border-bottom: 1px solid var(--border);
+  vertical-align: top; }
+th { position: sticky; top: 0; background: var(--card); white-space: nowrap;
+  font-size: .76rem; color: var(--ink-2); }
+th button { border: 0; background: none; padding: 4px 0; font-weight: 700; color: inherit;
+  font-size: inherit; }
+th button:hover { color: var(--ink); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tbody tr.linha { cursor: pointer; transition: background .15s; }
+tbody tr.linha:hover { background: var(--muted); }
+tr.detalhe td { background: var(--muted); font-size: .84rem; }
+.dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 20px; }
+.dl b { color: var(--ink-2); font-weight: 600; }
+.sel { white-space: nowrap; }
+.sel i { display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+  margin-right: 6px; background: var(--axis); }
+.sel.alta i, .sel.longa i, .sel.critico i { background: var(--s-longa); }
+.sel.media i, .sel.atencao i, .sel.aviso i { background: var(--s-atencao); }
+.sel.baixa i, .sel.normal i { background: var(--s-normal); }
+.sel.ok i { background: var(--ok); }
+.sel.alta, .sel.longa, .sel.critico { font-weight: 650; }
+.mais { margin: 10px auto 0; display: block; }
+
+#dica { position: fixed; z-index: 10; pointer-events: none; background: var(--ink);
+  color: var(--bg); padding: 6px 10px; border-radius: 6px; font-size: .8rem;
+  max-width: 280px; opacity: 0; transition: opacity .12s; white-space: pre-line; }
+#dica.on { opacity: 1; }
+footer { margin-top: 18px; color: var(--ink-2); font-size: .8rem; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media print { .filtros, .abas, .mais { display: none; } body { background: #fff; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="topo">
+    <div>
+      <h1>Painel de Auditoria de Internações</h1>
+      <div class="sub" id="subtitulo"></div>
+    </div>
+    <div class="acoes">
+      <span class="etiqueta" id="modo" hidden>Modo de edição</span>
+      <div class="sub" id="gerado"></div>
+      <button class="btn" id="editar" type="button" hidden>Abrir para editar</button>
+      <button class="btn primario" id="atualizar" type="button" hidden>Atualizar agora</button>
+    </div>
+  </header>
+  <div class="aviso" id="aviso" role="status" aria-live="polite" hidden></div>
+
+  <section class="filtros" aria-label="Filtros">
+    <div class="campo"><label for="fConv">Convênio</label><select id="fConv"></select></div>
+    <div class="campo"><label for="fUni">Unidade de internação</label><select id="fUni"></select></div>
+    <div class="campo"><label for="fPri">Prioridade</label><select id="fPri"></select></div>
+    <div class="campo"><label for="fSit">Situação</label><select id="fSit"></select></div>
+    <div class="campo"><label for="fBusca">Buscar paciente ou atendimento</label>
+      <input type="search" id="fBusca" autocomplete="off"></div>
+    <button class="btn" id="limpar" type="button">Limpar filtros</button>
+  </section>
+
+  <section class="kpis" id="kpis" aria-label="Indicadores principais"></section>
+
+  <section class="graficos">
+    <div class="card"><h2>Internados por unidade</h2>
+      <p class="nota">Clique em uma unidade para filtrar o painel.</p>
+      <div class="legenda" id="legUni"></div><div id="gUni"></div></div>
+    <div class="card"><h2>Distribuição do tempo de internação</h2>
+      <p class="nota">Pacientes internados, por faixa de dias.</p><div id="gDias"></div></div>
+    <div class="card"><h2>Evolução do censo</h2>
+      <p class="nota">Pacientes internados em cada censo processado.</p><div id="gEvo"></div></div>
+    <div class="card"><h2>Pendências em aberto por tipo</h2>
+      <p class="nota">Abas Pendências e coluna Pendência da planilha.</p><div id="gPend"></div></div>
+  </section>
+
+  <section class="card">
+    <div class="abas" role="tablist" id="abas"></div>
+    <div id="painelAba" role="tabpanel"></div>
+  </section>
+
+  <footer>
+    Contém dados pessoais sensíveis de saúde. Uso restrito à auditoria; não compartilhar nem publicar.
+    <span id="regras"></span>
+  </footer>
+</div>
+<div id="dica" role="status" aria-live="polite"></div>
+<dialog id="dlg" aria-labelledby="dlgTitulo"></dialog>
+
+<script id="dados" type="application/json">{"geradoEm":"07/03/2026 09:30","execucao":{"demo":true},"tipos":["Assistencial","Administrativa","Barreira à alta"],"censo":"07/03/2026 08:30","hospitais":["HOSPITAL EXEMPLO"],"limites":{"enfAtencao":7,"enfLonga":15,"utiAtencao":5,"utiLonga":10},"grupos":{"HOSPITAL EXEMPLO|PLANO SAUDE ALFA":{"atual":"2026-03-07T08:30","anterior":"2026-03-06T08:30"},"HOSPITAL EXEMPLO|PLANO SAUDE BETA":{"atual":"2026-03-07T08:30","anterior":"2026-03-06T08:30"}},"pacientes":[{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Alta","mot":"longa permanência; pendência em aberto; barreira à alta","conv":"PLANO SAUDE ALFA","uni":"CLINICA CIRURGICA","at":9100012,"nome":"ANA HENRIQUE MODELO","int":"19/01/2026 13:33","intIso":"2026-01-19T13:33","dias":46,"faixa":"Longa permanência","guia":"","val":"","npend":1,"diag":"Pneumonia","opme":"","hc":"","par":"","pend":"","idade":"1a 0m 11d","leito":"ENF CC 112","med":"DR EXEMPLO UM","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Baixa","mot":"permanência em atenção","conv":"PLANO SAUDE ALFA","uni":"CLINICA CIRURGICA","at":9100010,"nome":"CAIO JOSE DEMONSTRACAO","int":"21/02/2026 05:55","intIso":"2026-02-21T05:55","dias":14,"faixa":"Atenção","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"23a 11m 18d","leito":"ENF CC 110","med":"DRA EXEMPLO DOIS","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Baixa","mot":"permanência em atenção","conv":"PLANO SAUDE ALFA","uni":"CLINICA CIRURGICA","at":9100015,"nome":"NICOLAS MARIA TESTE","int":"23/02/2026 20:06","intIso":"2026-02-23T20:06","dias":11,"faixa":"Atenção","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"83a 2m 8d","leito":"ENF CC 115","med":"DRA EXEMPLO QUATRO","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Média","mot":"permanência em atenção; validade vencida","conv":"PLANO SAUDE ALFA","uni":"CLINICA CIRURGICA","at":9100013,"nome":"GABRIELA APARECIDA EXEMPLO","int":"27/02/2026 01:12","intIso":"2026-02-27T01:12","dias":8,"faixa":"Atenção","guia":"Validade vencida","val":"02/03/2026","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"45a 10m 21d","leito":"ENF CC 113","med":"DR EXEMPLO TRES","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Baixa","mot":"","conv":"PLANO SAUDE ALFA","uni":"CLINICA CIRURGICA","at":9100011,"nome":"CARLA MARIA MODELO","int":"01/03/2026 19:06","intIso":"2026-03-01T19:06","dias":5,"faixa":"Normal","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"65a 11m 2d","leito":"ENF CC 111","med":"DR EXEMPLO TRES","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Média","mot":"validade vencida","conv":"PLANO SAUDE ALFA","uni":"CLINICA CIRURGICA","at":9100057,"nome":"KARINA ANTONIO EXEMPLO","int":"05/03/2026 06:39","intIso":"2026-03-05T06:39","dias":2,"faixa":"Normal","guia":"Validade vencida","val":"06/03/2026","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"84a 4m 7d","leito":"ENF CC 157","med":"DR EXEMPLO TRES","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-05T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Média","mot":"sem guia","conv":"PLANO SAUDE ALFA","uni":"CLINICA CIRURGICA","at":9100064,"nome":"CARLA REGINA AMOSTRA","int":"06/03/2026 21:07","intIso":"2026-03-06T21:07","dias":0,"faixa":"Normal","guia":"Sem guia","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"12a 0m 25d","leito":"ENF CC 104","med":"DRA EXEMPLO DOIS","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-07T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Baixa","mot":"permanência em atenção","conv":"PLANO SAUDE ALFA","uni":"CLINICA MEDICA","at":9100003,"nome":"TATIANE APARECIDA DEMONSTRACAO","int":"26/02/2026 22:25","intIso":"2026-02-26T22:25","dias":8,"faixa":"Atenção","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"31a 7m 13d","leito":"ENF CM 103","med":"DR EXEMPLO TRES","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Baixa","mot":"permanência em atenção","conv":"PLANO SAUDE ALFA","uni":"CLINICA MEDICA","at":9100009,"nome":"RAQUEL CRISTINA EXEMPLO","int":"27/02/2026 04:32","intIso":"2026-02-27T04:32","dias":8,"faixa":"Atenção","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"60a 1m 28d","leito":"ENF CM 109","med":"DR EXEMPLO UM","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Baixa","mot":"","conv":"PLANO SAUDE ALFA","uni":"CLINICA MEDICA","at":9100005,"nome":"JONAS LUIZ TESTE","int":"28/02/2026 17:35","intIso":"2026-02-28T17:35","dias":6,"faixa":"Normal","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"47a 9m 4d","leito":"ENF CM 105","med":"DRA EXEMPLO DOIS","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Média","mot":"pendência em aberto","conv":"PLANO SAUDE ALFA","uni":"CLINICA MEDICA","at":9100008,"nome":"HEITOR REGINA EXEMPLO","int":"28/02/2026 19:45","intIso":"2026-02-28T19:45","dias":6,"faixa":"Normal","guia":"","val":"","npend":1,"diag":"Insuficiência cardíaca","opme":"","hc":"","par":"","pend":"","idade":"17a 1m 22d","leito":"ENF CM 108","med":"DR EXEMPLO TRES","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Baixa","mot":"","conv":"PLANO SAUDE ALFA","uni":"CLINICA MEDICA","at":9100063,"nome":"ELISA HENRIQUE TESTE","int":"06/03/2026 14:36","intIso":"2026-03-06T14:36","dias":0,"faixa":"Normal","guia":"OK","val":"11/03/2026","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"26a 5m 15d","leito":"ENF CM 103","med":"DR EXEMPLO TRES","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-07T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Baixa","mot":"permanência em atenção","conv":"PLANO SAUDE ALFA","uni":"MATERNIDADE","at":9100019,"nome":"EDUARDO LUIZ FICTICIO","int":"21/02/2026 16:24","intIso":"2026-02-21T16:24","dias":13,"faixa":"Atenção","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"55a 5m 8d","leito":"APT MT 119","med":"DRA EXEMPLO DOIS","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Média","mot":"permanência em atenção; validade vencida","conv":"PLANO SAUDE ALFA","uni":"MATERNIDADE","at":9100018,"nome":"CAIO MARIA AMOSTRA","int":"26/02/2026 18:07","intIso":"2026-02-26T18:07","dias":8,"faixa":"Atenção","guia":"Validade vencida","val":"02/03/2026","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"51a 10m 21d","leito":"APT MT 118","med":"DRA EXEMPLO QUATRO","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Baixa","mot":"","conv":"PLANO SAUDE ALFA","uni":"MATERNIDADE","at":9100017,"nome":"PAULO REGINA DEMONSTRACAO","int":"27/02/2026 16:58","intIso":"2026-02-27T16:58","dias":7,"faixa":"Normal","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"6a 0m 3d","leito":"APT MT 117","med":"DR EXEMPLO UM","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Média","mot":"sem guia","conv":"PLANO SAUDE ALFA","uni":"MATERNIDADE","at":9100020,"nome":"SAMUEL AUGUSTO MODELO","int":"01/03/2026 05:10","intIso":"2026-03-01T05:10","dias":6,"faixa":"Normal","guia":"Sem guia","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"59a 4m 20d","leito":"APT MT 120","med":"DR EXEMPLO TRES","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Média","mot":"pendência em aberto; barreira à alta","conv":"PLANO SAUDE ALFA","uni":"MATERNIDADE","at":9100016,"nome":"FABIO REGINA AMOSTRA","int":"01/03/2026 17:43","intIso":"2026-03-01T17:43","dias":5,"faixa":"Normal","guia":"","val":"","npend":1,"diag":"AVC isquêmico","opme":"","hc":"","par":"Em acompanhamento.","pend":"","idade":"40a 8m 13d","leito":"APT MT 116","med":"DR EXEMPLO UM","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Baixa","mot":"permanência em atenção","conv":"PLANO SAUDE ALFA","uni":"PEDIATRIA","at":9100022,"nome":"VITOR APARECIDA EXEMPLO","int":"21/02/2026 18:23","intIso":"2026-02-21T18:23","dias":13,"faixa":"Atenção","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"22a 6m 28d","leito":"ENF PD 122","med":"DRA EXEMPLO DOIS","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Média","mot":"permanência em atenção; validade vencida","conv":"PLANO SAUDE ALFA","uni":"PEDIATRIA","at":9100021,"nome":"KARINA APARECIDA MODELO","int":"25/02/2026 19:24","intIso":"2026-02-25T19:24","dias":9,"faixa":"Atenção","guia":"Validade vencida","val":"06/03/2026","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"39a 8m 10d","leito":"ENF PD 121","med":"DR EXEMPLO UM","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Baixa","mot":"permanência em atenção","conv":"PLANO SAUDE ALFA","uni":"PEDIATRIA","at":9100024,"nome":"ELISA CRISTINA MODELO","int":"25/02/2026 17:30","intIso":"2026-02-25T17:30","dias":9,"faixa":"Atenção","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"55a 3m 19d","leito":"ENF PD 124","med":"DR EXEMPLO UM","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Média","mot":"validade vencida","conv":"PLANO SAUDE ALFA","uni":"PEDIATRIA","at":9100023,"nome":"KARINA CRISTINA EXEMPLO","int":"02/03/2026 01:09","intIso":"2026-03-02T01:09","dias":5,"faixa":"Normal","guia":"Validade vencida","val":"27/02/2026","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"45a 8m 28d","leito":"ENF PD 123","med":"DRA EXEMPLO QUATRO","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Baixa","mot":"","conv":"PLANO SAUDE ALFA","uni":"PEDIATRIA","at":9100062,"nome":"ANA AUGUSTO DEMONSTRACAO","int":"06/03/2026 12:13","intIso":"2026-03-06T12:13","dias":0,"faixa":"Normal","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"87a 0m 13d","leito":"ENF PD 102","med":"DR EXEMPLO UM","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-07T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Alta","mot":"longa permanência; UTI","conv":"PLANO SAUDE ALFA","uni":"UTI ADULTO","at":9100002,"nome":"HEITOR LUIZ EXEMPLO","int":"10/02/2026 12:56","intIso":"2026-02-10T12:56","dias":24,"faixa":"Longa permanência","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"13a 4m 29d","leito":"UTI UA 199","med":"DRA EXEMPLO QUATRO","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Alta","mot":"longa permanência; UTI","conv":"PLANO SAUDE ALFA","uni":"UTI ADULTO","at":9100026,"nome":"ISABELA APARECIDA TESTE","int":"13/02/2026 19:24","intIso":"2026-02-13T19:24","dias":21,"faixa":"Longa permanência","guia":"","val":"","npend":0,"diag":"Infecção urinária","opme":"","hc":"","par":"","pend":"","idade":"7a 9m 19d","leito":"UTI UA 126","med":"DR EXEMPLO UM","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Alta","mot":"longa permanência; UTI","conv":"PLANO SAUDE ALFA","uni":"UTI ADULTO","at":9100029,"nome":"KARINA REGINA TESTE","int":"19/02/2026 01:27","intIso":"2026-02-19T01:27","dias":16,"faixa":"Longa permanência","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"74a 1m 6d","leito":"UTI UA 129","med":"DR EXEMPLO UM","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Alta","mot":"longa permanência; UTI","conv":"PLANO SAUDE ALFA","uni":"UTI ADULTO","at":9100027,"nome":"EDUARDO CRISTINA TESTE","int":"24/02/2026 06:41","intIso":"2026-02-24T06:41","dias":11,"faixa":"Longa permanência","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"4a 6m 4d","leito":"UTI UA 127","med":"DRA EXEMPLO QUATRO","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Média","mot":"permanência em atenção; UTI","conv":"PLANO SAUDE ALFA","uni":"UTI ADULTO","at":9100025,"nome":"EDUARDO JOSE FICTICIO","int":"26/02/2026 16:33","intIso":"2026-02-26T16:33","dias":8,"faixa":"Atenção","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"83a 10m 16d","leito":"UTI UA 125","med":"DRA EXEMPLO QUATRO","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Média","mot":"permanência em atenção; UTI","conv":"PLANO SAUDE ALFA","uni":"UTI ADULTO","at":9100028,"nome":"ISABELA MARIA EXEMPLO","int":"27/02/2026 07:03","intIso":"2026-02-27T07:03","dias":8,"faixa":"Atenção","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"56a 6m 10d","leito":"UTI UA 128","med":"DRA EXEMPLO DOIS","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Alta","mot":"longa permanência; UTI","conv":"PLANO SAUDE ALFA","uni":"UTI NEONATAL","at":9100032,"nome":"SAMUEL MARIA TESTE","int":"19/02/2026 04:19","intIso":"2026-02-19T04:19","dias":16,"faixa":"Longa permanência","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"19a 2m 26d","leito":"UTIN UN 132","med":"DRA EXEMPLO QUATRO","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Alta","mot":"longa permanência; UTI; validade vencida","conv":"PLANO SAUDE ALFA","uni":"UTI NEONATAL","at":9100030,"nome":"ELISA BEATRIZ DEMONSTRACAO","int":"20/02/2026 16:15","intIso":"2026-02-20T16:15","dias":14,"faixa":"Longa permanência","guia":"Validade vencida","val":"03/03/2026","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"88a 4m 27d","leito":"UTIN UN 130","med":"DRA EXEMPLO DOIS","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Média","mot":"permanência em atenção; UTI","conv":"PLANO SAUDE ALFA","uni":"UTI NEONATAL","at":9100031,"nome":"GUSTAVO REGINA DEMONSTRACAO","int":"27/02/2026 04:54","intIso":"2026-02-27T04:54","dias":8,"faixa":"Atenção","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"65a 3m 27d","leito":"UTIN UN 131","med":"DR EXEMPLO TRES","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Baixa","mot":"UTI","conv":"PLANO SAUDE ALFA","uni":"UTI NEONATAL","at":9100050,"nome":"EDUARDO APARECIDA FICTICIO","int":"03/03/2026 05:22","intIso":"2026-03-03T05:22","dias":4,"faixa":"Normal","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"42a 4m 10d","leito":"UTIN UN 150","med":"DR EXEMPLO UM","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-03T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Baixa","mot":"UTI","conv":"PLANO SAUDE ALFA","uni":"UTI NEONATAL","at":9100061,"nome":"PAULO AUGUSTO FICTICIO","int":"05/03/2026 14:19","intIso":"2026-03-05T14:19","dias":1,"faixa":"Normal","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"84a 8m 19d","leito":"UTIN UN 101","med":"DRA EXEMPLO DOIS","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-06T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Alta","mot":"longa permanência; UTI; validade vencida","conv":"PLANO SAUDE ALFA","uni":"UTI PEDIATRICA","at":9100033,"nome":"DIEGO MARIA AMOSTRA","int":"23/02/2026 21:01","intIso":"2026-02-23T21:01","dias":11,"faixa":"Longa permanência","guia":"Validade vencida","val":"06/03/2026","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"5a 1m 1d","leito":"UTIP UP 133","med":"DRA EXEMPLO DOIS","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Internado","pri":"Média","mot":"UTI; validade vencida","conv":"PLANO SAUDE ALFA","uni":"UTI PEDIATRICA","at":9100056,"nome":"GABRIELA APARECIDA TESTE","int":"04/03/2026 16:48","intIso":"2026-03-04T16:48","dias":2,"faixa":"Normal","guia":"Validade vencida","val":"05/03/2026","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"14a 7m 8d","leito":"UTIP UP 156","med":"DRA EXEMPLO QUATRO","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-05T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE BETA","sit":"Internado","pri":"Média","mot":"permanência em atenção; validade vencida","conv":"PLANO SAUDE BETA","uni":"CLINICA CIRURGICA","at":9100039,"nome":"FABIO APARECIDA AMOSTRA","int":"26/02/2026 13:51","intIso":"2026-02-26T13:51","dias":8,"faixa":"Atenção","guia":"Validade vencida","val":"02/03/2026","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"73a 11m 15d","leito":"ENF CC 139","med":"DRA EXEMPLO QUATRO","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE BETA","sit":"Internado","pri":"Baixa","mot":"","conv":"PLANO SAUDE BETA","uni":"CLINICA CIRURGICA","at":9100065,"nome":"CARLA LUIZ EXEMPLO","int":"07/03/2026 01:43","intIso":"2026-03-07T01:43","dias":0,"faixa":"Normal","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"37a 1m 21d","leito":"ENF CC 105","med":"DR EXEMPLO UM","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-07T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE BETA","sit":"Internado","pri":"Média","mot":"longa permanência","conv":"PLANO SAUDE BETA","uni":"CLINICA MEDICA","at":9100038,"nome":"FERNANDA MARIA DEMONSTRACAO","int":"17/02/2026 23:35","intIso":"2026-02-17T23:35","dias":17,"faixa":"Longa permanência","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"60a 4m 0d","leito":"ENF CM 138","med":"DRA EXEMPLO DOIS","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE BETA","sit":"Internado","pri":"Média","mot":"validade vencida","conv":"PLANO SAUDE BETA","uni":"CLINICA MEDICA","at":9100037,"nome":"DANIELA MARIA EXEMPLO","int":"01/03/2026 02:38","intIso":"2026-03-01T02:38","dias":6,"faixa":"Normal","guia":"Validade vencida","val":"01/03/2026","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"14a 9m 13d","leito":"ENF CM 137","med":"DR EXEMPLO UM","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE BETA","sit":"Internado","pri":"Média","mot":"sem guia","conv":"PLANO SAUDE BETA","uni":"CLINICA MEDICA","at":9100051,"nome":"KARINA REGINA EXEMPLO","int":"02/03/2026 15:27","intIso":"2026-03-02T15:27","dias":4,"faixa":"Normal","guia":"Sem guia","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"4a 7m 2d","leito":"ENF CM 151","med":"DRA EXEMPLO QUATRO","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-03T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE BETA","sit":"Internado","pri":"Baixa","mot":"","conv":"PLANO SAUDE BETA","uni":"CLINICA MEDICA","at":9100055,"nome":"FERNANDA LUIZ AMOSTRA","int":"03/03/2026 21:28","intIso":"2026-03-03T21:28","dias":3,"faixa":"Normal","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"17a 11m 17d","leito":"ENF CM 155","med":"DRA EXEMPLO QUATRO","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-04T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE BETA","sit":"Internado","pri":"Baixa","mot":"","conv":"PLANO SAUDE BETA","uni":"CLINICA MEDICA","at":9100066,"nome":"ANA BEATRIZ EXEMPLO","int":"06/03/2026 11:33","intIso":"2026-03-06T11:33","dias":0,"faixa":"Normal","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"62a 5m 13d","leito":"ENF CM 106","med":"DR EXEMPLO TRES","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-07T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE BETA","sit":"Internado","pri":"Média","mot":"longa permanência","conv":"PLANO SAUDE BETA","uni":"MATERNIDADE","at":9100042,"nome":"LEANDRO CRISTINA FICTICIO","int":"18/02/2026 04:12","intIso":"2026-02-18T04:12","dias":17,"faixa":"Longa permanência","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"37a 0m 24d","leito":"APT MT 142","med":"DR EXEMPLO UM","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE BETA","sit":"Internado","pri":"Baixa","mot":"","conv":"PLANO SAUDE BETA","uni":"PEDIATRIA","at":9100044,"nome":"DIEGO JOSE TESTE","int":"01/03/2026 05:08","intIso":"2026-03-01T05:08","dias":6,"faixa":"Normal","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"2a 11m 18d","leito":"ENF PD 144","med":"DR EXEMPLO TRES","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE BETA","sit":"Internado","pri":"Alta","mot":"longa permanência; UTI","conv":"PLANO SAUDE BETA","uni":"UTI ADULTO","at":9100047,"nome":"EDUARDO ANTONIO DEMONSTRACAO","int":"27/01/2026 19:22","intIso":"2026-01-27T19:22","dias":38,"faixa":"Longa permanência","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"24a 7m 20d","leito":"UTI UA 147","med":"DR EXEMPLO TRES","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE BETA","sit":"Internado","pri":"Alta","mot":"longa permanência; UTI; sem guia","conv":"PLANO SAUDE BETA","uni":"UTI ADULTO","at":9100046,"nome":"HEITOR LUIZ MODELO","int":"13/02/2026 21:08","intIso":"2026-02-13T21:08","dias":21,"faixa":"Longa permanência","guia":"Sem guia","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"51a 9m 3d","leito":"UTI UA 146","med":"DR EXEMPLO UM","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE BETA","sit":"Internado","pri":"Alta","mot":"permanência em atenção; UTI; validade vencida","conv":"PLANO SAUDE BETA","uni":"UTI ADULTO","at":9100036,"nome":"FERNANDA REGINA DEMONSTRACAO","int":"25/02/2026 12:53","intIso":"2026-02-25T12:53","dias":9,"faixa":"Atenção","guia":"Validade vencida","val":"27/02/2026","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"45a 2m 1d","leito":"UTI UA 199","med":"DRA EXEMPLO DOIS","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE BETA","sit":"Internado","pri":"Baixa","mot":"UTI","conv":"PLANO SAUDE BETA","uni":"UTI ADULTO","at":9100060,"nome":"FABIO AUGUSTO TESTE","int":"04/03/2026 12:00","intIso":"2026-03-04T12:00","dias":2,"faixa":"Normal","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"50a 1m 12d","leito":"UTI UA 100","med":"DR EXEMPLO TRES","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-05T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE BETA","sit":"Internado","pri":"Baixa","mot":"UTI","conv":"PLANO SAUDE BETA","uni":"UTI NEONATAL","at":9100053,"nome":"BRUNO BEATRIZ EXEMPLO","int":"03/03/2026 04:19","intIso":"2026-03-03T04:19","dias":4,"faixa":"Normal","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"68a 9m 5d","leito":"UTIN UN 153","med":"DR EXEMPLO TRES","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-03T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE BETA","sit":"Internado","pri":"Baixa","mot":"UTI","conv":"PLANO SAUDE BETA","uni":"UTI NEONATAL","at":9100054,"nome":"CAIO ANTONIO EXEMPLO","int":"04/03/2026 06:37","intIso":"2026-03-04T06:37","dias":3,"faixa":"Normal","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"84a 9m 4d","leito":"UTIN UN 154","med":"DRA EXEMPLO DOIS","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-04T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE BETA","sit":"Internado","pri":"Média","mot":"UTI; sem guia","conv":"PLANO SAUDE BETA","uni":"UTI NEONATAL","at":9100058,"nome":"BRUNO AUGUSTO MODELO","int":"04/03/2026 22:19","intIso":"2026-03-04T22:19","dias":2,"faixa":"Normal","guia":"Sem guia","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"41a 5m 18d","leito":"UTIN UN 158","med":"DR EXEMPLO TRES","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-05T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE BETA","sit":"Internado","pri":"Baixa","mot":"UTI","conv":"PLANO SAUDE BETA","uni":"UTI PEDIATRICA","at":9100052,"nome":"DANIELA LUIZ EXEMPLO","int":"02/03/2026 14:34","intIso":"2026-03-02T14:34","dias":4,"faixa":"Normal","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"7a 10m 28d","leito":"UTIP UP 152","med":"DRA EXEMPLO QUATRO","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-03T08:30","uc":"2026-03-07T08:30","ucFmt":"07/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Saiu do censo","pri":"","mot":"","conv":"PLANO SAUDE ALFA","uni":"CLINICA CIRURGICA","at":9100014,"nome":"GABRIELA BEATRIZ FICTICIO","int":"01/03/2026 17:41","intIso":"2026-03-01T17:41","dias":2,"faixa":"","guia":"","val":"","npend":1,"diag":"Fratura de fêmur","opme":"","hc":"","par":"Em acompanhamento.","pend":"","idade":"65a 5m 2d","leito":"ENF CC 114","med":"DR EXEMPLO TRES","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-04T08:30","ucFmt":"04/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Saiu do censo","pri":"","mot":"","conv":"PLANO SAUDE ALFA","uni":"CLINICA MEDICA","at":9100004,"nome":"ELISA APARECIDA TESTE","int":"21/02/2026 03:12","intIso":"2026-02-21T03:12","dias":9,"faixa":"","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"36a 0m 17d","leito":"ENF CM 104","med":"DRA EXEMPLO DOIS","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-02T08:30","ucFmt":"02/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Saiu do censo","pri":"","mot":"","conv":"PLANO SAUDE ALFA","uni":"CLINICA MEDICA","at":9100006,"nome":"EDUARDO REGINA DEMONSTRACAO","int":"28/02/2026 23:59","intIso":"2026-02-28T23:59","dias":2,"faixa":"","guia":"","val":"01/03/2026","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"48a 7m 15d","leito":"ENF CM 106","med":"DR EXEMPLO TRES","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-03T08:30","ucFmt":"03/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Saiu do censo","pri":"","mot":"","conv":"PLANO SAUDE ALFA","uni":"CLINICA MEDICA","at":9100007,"nome":"VITOR MARIA TESTE","int":"28/02/2026 12:46","intIso":"2026-02-28T12:46","dias":2,"faixa":"","guia":"","val":"27/02/2026","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"8a 8m 5d","leito":"ENF CM 107","med":"DRA EXEMPLO QUATRO","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-03T08:30","ucFmt":"03/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Saiu do censo","pri":"","mot":"","conv":"PLANO SAUDE ALFA","uni":"CLINICA MEDICA","at":9100001,"nome":"ISABELA APARECIDA AMOSTRA","int":"02/03/2026 05:22","intIso":"2026-03-02T05:22","dias":1,"faixa":"","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"77a 6m 26d","leito":"ENF CM 101","med":"DR EXEMPLO UM","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-03T08:30","ucFmt":"03/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE ALFA","sit":"Saiu do censo","pri":"","mot":"","conv":"PLANO SAUDE ALFA","uni":"UTI PEDIATRICA","at":9100034,"nome":"VITOR JOSE FICTICIO","int":"22/02/2026 16:43","intIso":"2026-02-22T16:43","dias":9,"faixa":"","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"13a 2m 2d","leito":"UTIP UP 134","med":"DRA EXEMPLO QUATRO","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-04T08:30","ucFmt":"04/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE BETA","sit":"Saiu do censo","pri":"","mot":"","conv":"PLANO SAUDE BETA","uni":"CLINICA CIRURGICA","at":9100040,"nome":"BRUNO CRISTINA AMOSTRA","int":"26/02/2026 19:38","intIso":"2026-02-26T19:38","dias":5,"faixa":"","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"23a 10m 25d","leito":"ENF CC 140","med":"DR EXEMPLO UM","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-04T08:30","ucFmt":"04/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE BETA","sit":"Saiu do censo","pri":"","mot":"","conv":"PLANO SAUDE BETA","uni":"CLINICA CIRURGICA","at":9100041,"nome":"KARINA BEATRIZ AMOSTRA","int":"01/03/2026 21:59","intIso":"2026-03-01T21:59","dias":1,"faixa":"","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"30a 7m 19d","leito":"ENF CC 141","med":"DRA EXEMPLO QUATRO","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-03T08:30","ucFmt":"03/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE BETA","sit":"Saiu do censo","pri":"","mot":"","conv":"PLANO SAUDE BETA","uni":"CLINICA MEDICA","at":9100035,"nome":"ELISA JOSE TESTE","int":"28/02/2026 03:50","intIso":"2026-02-28T03:50","dias":4,"faixa":"","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"71a 10m 22d","leito":"ENF CM 135","med":"DRA EXEMPLO DOIS","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-04T08:30","ucFmt":"04/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE BETA","sit":"Saiu do censo","pri":"","mot":"","conv":"PLANO SAUDE BETA","uni":"MATERNIDADE","at":9100043,"nome":"LEANDRO BEATRIZ EXEMPLO","int":"28/02/2026 17:38","intIso":"2026-02-28T17:38","dias":1,"faixa":"","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"23a 1m 6d","leito":"APT MT 143","med":"DRA EXEMPLO QUATRO","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-02T08:30","ucFmt":"02/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE BETA","sit":"Saiu do censo","pri":"","mot":"","conv":"PLANO SAUDE BETA","uni":"PEDIATRIA","at":9100045,"nome":"FERNANDA BEATRIZ AMOSTRA","int":"27/02/2026 01:30","intIso":"2026-02-27T01:30","dias":4,"faixa":"","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"9a 10m 17d","leito":"ENF PD 145","med":"DRA EXEMPLO DOIS","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-03T08:30","ucFmt":"03/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE BETA","sit":"Saiu do censo","pri":"","mot":"","conv":"PLANO SAUDE BETA","uni":"UTI ADULTO","at":9100059,"nome":"FABIO LUIZ EXEMPLO","int":"05/03/2026 02:45","intIso":"2026-03-05T02:45","dias":0,"faixa":"","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"51a 2m 22d","leito":"UTI UA 159","med":"DRA EXEMPLO DOIS","orig":"RECEPCAO PS","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-05T08:30","uc":"2026-03-05T08:30","ucFmt":"05/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE BETA","sit":"Saiu do censo","pri":"","mot":"","conv":"PLANO SAUDE BETA","uni":"UTI NEONATAL","at":9100048,"nome":"MARINA HENRIQUE DEMONSTRACAO","int":"23/02/2026 03:43","intIso":"2026-02-23T03:43","dias":7,"faixa":"","guia":"","val":"27/02/2026","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"82a 6m 7d","leito":"UTIN UN 148","med":"DRA EXEMPLO QUATRO","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-02T08:30","ucFmt":"02/03/2026 08:30"},{"g":"HOSPITAL EXEMPLO|PLANO SAUDE BETA","sit":"Saiu do censo","pri":"","mot":"","conv":"PLANO SAUDE BETA","uni":"UTI PEDIATRICA","at":9100049,"nome":"HEITOR HENRIQUE MODELO","int":"19/02/2026 04:30","intIso":"2026-02-19T04:30","dias":12,"faixa":"","guia":"","val":"","npend":0,"diag":"","opme":"","hc":"","par":"","pend":"","idade":"21a 4m 1d","leito":"UTIP UP 149","med":"DRA EXEMPLO DOIS","orig":"RECEPCAO CENTRAL","hosp":"HOSPITAL EXEMPLO","pc":"2026-03-02T08:30","uc":"2026-03-03T08:30","ucFmt":"03/03/2026 08:30"}],"evolucao":[{"iso":"2026-03-02T08:30","fmt":"02/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"CLINICA CIRURGICA","n":6},{"iso":"2026-03-02T08:30","fmt":"02/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"CLINICA MEDICA","n":9},{"iso":"2026-03-02T08:30","fmt":"02/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"MATERNIDADE","n":5},{"iso":"2026-03-02T08:30","fmt":"02/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"PEDIATRIA","n":4},{"iso":"2026-03-02T08:30","fmt":"02/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"UTI ADULTO","n":5},{"iso":"2026-03-02T08:30","fmt":"02/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"UTI NEONATAL","n":3},{"iso":"2026-03-02T08:30","fmt":"02/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"UTI PEDIATRICA","n":2},{"iso":"2026-03-02T08:30","fmt":"02/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"CLINICA CIRURGICA","n":3},{"iso":"2026-03-02T08:30","fmt":"02/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"CLINICA MEDICA","n":4},{"iso":"2026-03-02T08:30","fmt":"02/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"MATERNIDADE","n":2},{"iso":"2026-03-02T08:30","fmt":"02/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"PEDIATRIA","n":2},{"iso":"2026-03-02T08:30","fmt":"02/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"UTI ADULTO","n":2},{"iso":"2026-03-02T08:30","fmt":"02/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"UTI NEONATAL","n":1},{"iso":"2026-03-02T08:30","fmt":"02/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"UTI PEDIATRICA","n":1},{"iso":"2026-03-03T08:30","fmt":"03/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"CLINICA CIRURGICA","n":6},{"iso":"2026-03-03T08:30","fmt":"03/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"CLINICA MEDICA","n":8},{"iso":"2026-03-03T08:30","fmt":"03/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"MATERNIDADE","n":5},{"iso":"2026-03-03T08:30","fmt":"03/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"PEDIATRIA","n":4},{"iso":"2026-03-03T08:30","fmt":"03/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"UTI ADULTO","n":5},{"iso":"2026-03-03T08:30","fmt":"03/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"UTI NEONATAL","n":4},{"iso":"2026-03-03T08:30","fmt":"03/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"UTI PEDIATRICA","n":2},{"iso":"2026-03-03T08:30","fmt":"03/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"CLINICA CIRURGICA","n":3},{"iso":"2026-03-03T08:30","fmt":"03/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"CLINICA MEDICA","n":5},{"iso":"2026-03-03T08:30","fmt":"03/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"MATERNIDADE","n":1},{"iso":"2026-03-03T08:30","fmt":"03/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"PEDIATRIA","n":2},{"iso":"2026-03-03T08:30","fmt":"03/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"UTI ADULTO","n":2},{"iso":"2026-03-03T08:30","fmt":"03/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"UTI NEONATAL","n":1},{"iso":"2026-03-03T08:30","fmt":"03/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"UTI PEDIATRICA","n":2},{"iso":"2026-03-04T08:30","fmt":"04/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"CLINICA CIRURGICA","n":6},{"iso":"2026-03-04T08:30","fmt":"04/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"CLINICA MEDICA","n":5},{"iso":"2026-03-04T08:30","fmt":"04/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"MATERNIDADE","n":5},{"iso":"2026-03-04T08:30","fmt":"04/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"PEDIATRIA","n":4},{"iso":"2026-03-04T08:30","fmt":"04/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"UTI ADULTO","n":5},{"iso":"2026-03-04T08:30","fmt":"04/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"UTI NEONATAL","n":4},{"iso":"2026-03-04T08:30","fmt":"04/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"UTI PEDIATRICA","n":2},{"iso":"2026-03-04T08:30","fmt":"04/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"CLINICA CIRURGICA","n":2},{"iso":"2026-03-04T08:30","fmt":"04/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"CLINICA MEDICA","n":6},{"iso":"2026-03-04T08:30","fmt":"04/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"MATERNIDADE","n":1},{"iso":"2026-03-04T08:30","fmt":"04/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"PEDIATRIA","n":1},{"iso":"2026-03-04T08:30","fmt":"04/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"UTI ADULTO","n":2},{"iso":"2026-03-04T08:30","fmt":"04/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"UTI NEONATAL","n":2},{"iso":"2026-03-04T08:30","fmt":"04/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"UTI PEDIATRICA","n":1},{"iso":"2026-03-05T08:30","fmt":"05/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"CLINICA CIRURGICA","n":6},{"iso":"2026-03-05T08:30","fmt":"05/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"CLINICA MEDICA","n":4},{"iso":"2026-03-05T08:30","fmt":"05/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"MATERNIDADE","n":5},{"iso":"2026-03-05T08:30","fmt":"05/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"PEDIATRIA","n":4},{"iso":"2026-03-05T08:30","fmt":"05/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"UTI ADULTO","n":6},{"iso":"2026-03-05T08:30","fmt":"05/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"UTI NEONATAL","n":4},{"iso":"2026-03-05T08:30","fmt":"05/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"UTI PEDIATRICA","n":2},{"iso":"2026-03-05T08:30","fmt":"05/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"CLINICA CIRURGICA","n":1},{"iso":"2026-03-05T08:30","fmt":"05/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"CLINICA MEDICA","n":4},{"iso":"2026-03-05T08:30","fmt":"05/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"MATERNIDADE","n":1},{"iso":"2026-03-05T08:30","fmt":"05/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"PEDIATRIA","n":1},{"iso":"2026-03-05T08:30","fmt":"05/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"UTI ADULTO","n":5},{"iso":"2026-03-05T08:30","fmt":"05/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"UTI NEONATAL","n":3},{"iso":"2026-03-05T08:30","fmt":"05/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"UTI PEDIATRICA","n":1},{"iso":"2026-03-06T08:30","fmt":"06/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"CLINICA CIRURGICA","n":6},{"iso":"2026-03-06T08:30","fmt":"06/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"CLINICA MEDICA","n":4},{"iso":"2026-03-06T08:30","fmt":"06/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"MATERNIDADE","n":5},{"iso":"2026-03-06T08:30","fmt":"06/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"PEDIATRIA","n":4},{"iso":"2026-03-06T08:30","fmt":"06/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"UTI ADULTO","n":6},{"iso":"2026-03-06T08:30","fmt":"06/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"UTI NEONATAL","n":5},{"iso":"2026-03-06T08:30","fmt":"06/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"UTI PEDIATRICA","n":2},{"iso":"2026-03-06T08:30","fmt":"06/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"CLINICA CIRURGICA","n":1},{"iso":"2026-03-06T08:30","fmt":"06/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"CLINICA MEDICA","n":4},{"iso":"2026-03-06T08:30","fmt":"06/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"MATERNIDADE","n":1},{"iso":"2026-03-06T08:30","fmt":"06/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"PEDIATRIA","n":1},{"iso":"2026-03-06T08:30","fmt":"06/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"UTI ADULTO","n":4},{"iso":"2026-03-06T08:30","fmt":"06/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"UTI NEONATAL","n":3},{"iso":"2026-03-06T08:30","fmt":"06/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"UTI PEDIATRICA","n":1},{"iso":"2026-03-07T08:30","fmt":"07/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"CLINICA CIRURGICA","n":7},{"iso":"2026-03-07T08:30","fmt":"07/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"CLINICA MEDICA","n":5},{"iso":"2026-03-07T08:30","fmt":"07/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"MATERNIDADE","n":5},{"iso":"2026-03-07T08:30","fmt":"07/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"PEDIATRIA","n":5},{"iso":"2026-03-07T08:30","fmt":"07/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"UTI ADULTO","n":6},{"iso":"2026-03-07T08:30","fmt":"07/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"UTI NEONATAL","n":5},{"iso":"2026-03-07T08:30","fmt":"07/03/2026 08:30","conv":"PLANO SAUDE ALFA","uni":"UTI PEDIATRICA","n":2},{"iso":"2026-03-07T08:30","fmt":"07/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"CLINICA CIRURGICA","n":2},{"iso":"2026-03-07T08:30","fmt":"07/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"CLINICA MEDICA","n":5},{"iso":"2026-03-07T08:30","fmt":"07/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"MATERNIDADE","n":1},{"iso":"2026-03-07T08:30","fmt":"07/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"PEDIATRIA","n":1},{"iso":"2026-03-07T08:30","fmt":"07/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"UTI ADULTO","n":4},{"iso":"2026-03-07T08:30","fmt":"07/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"UTI NEONATAL","n":3},{"iso":"2026-03-07T08:30","fmt":"07/03/2026 08:30","conv":"PLANO SAUDE BETA","uni":"UTI PEDIATRICA","n":1}],"paraHoje":[{"motivo":"Novo internado","pri":"Média","conv":"PLANO SAUDE ALFA","uni":"CLINICA CIRURGICA","at":9100064,"nome":"CARLA REGINA AMOSTRA","dias":0,"obs":""},{"motivo":"Novo internado","pri":"Baixa","conv":"PLANO SAUDE ALFA","uni":"CLINICA MEDICA","at":9100063,"nome":"ELISA HENRIQUE TESTE","dias":0,"obs":""},{"motivo":"Novo internado","pri":"Baixa","conv":"PLANO SAUDE ALFA","uni":"PEDIATRIA","at":9100062,"nome":"ANA AUGUSTO DEMONSTRACAO","dias":0,"obs":""},{"motivo":"Novo internado","pri":"Baixa","conv":"PLANO SAUDE BETA","uni":"CLINICA CIRURGICA","at":9100065,"nome":"CARLA LUIZ EXEMPLO","dias":0,"obs":""},{"motivo":"Novo internado","pri":"Baixa","conv":"PLANO SAUDE BETA","uni":"CLINICA MEDICA","at":9100066,"nome":"ANA BEATRIZ EXEMPLO","dias":0,"obs":""},{"motivo":"Mudou de faixa de permanência","pri":"Média","conv":"PLANO SAUDE ALFA","uni":"CLINICA CIRURGICA","at":9100013,"nome":"GABRIELA APARECIDA EXEMPLO","dias":8,"obs":"Passou de Normal para Atenção"},{"motivo":"Mudou de faixa de permanência","pri":"Baixa","conv":"PLANO SAUDE ALFA","uni":"CLINICA MEDICA","at":9100003,"nome":"TATIANE APARECIDA DEMONSTRACAO","dias":8,"obs":"Passou de Normal para Atenção"},{"motivo":"Mudou de faixa de permanência","pri":"Baixa","conv":"PLANO SAUDE ALFA","uni":"CLINICA MEDICA","at":9100009,"nome":"RAQUEL CRISTINA EXEMPLO","dias":8,"obs":"Passou de Normal para Atenção"},{"motivo":"Mudou de faixa de permanência","pri":"Média","conv":"PLANO SAUDE ALFA","uni":"MATERNIDADE","at":9100018,"nome":"CAIO MARIA AMOSTRA","dias":8,"obs":"Passou de Normal para Atenção"},{"motivo":"Mudou de faixa de permanência","pri":"Alta","conv":"PLANO SAUDE ALFA","uni":"UTI ADULTO","at":9100027,"nome":"EDUARDO CRISTINA TESTE","dias":11,"obs":"Passou de Atenção para Longa permanência"},{"motivo":"Mudou de faixa de permanência","pri":"Alta","conv":"PLANO SAUDE ALFA","uni":"UTI PEDIATRICA","at":9100033,"nome":"DIEGO MARIA AMOSTRA","dias":11,"obs":"Passou de Atenção para Longa permanência"},{"motivo":"Mudou de faixa de permanência","pri":"Média","conv":"PLANO SAUDE BETA","uni":"CLINICA CIRURGICA","at":9100039,"nome":"FABIO APARECIDA AMOSTRA","dias":8,"obs":"Passou de Normal para Atenção"},{"motivo":"Guia","pri":"Média","conv":"PLANO SAUDE ALFA","uni":"CLINICA CIRURGICA","at":9100013,"nome":"GABRIELA APARECIDA EXEMPLO","dias":8,"obs":"Validade vencida"},{"motivo":"Guia","pri":"Média","conv":"PLANO SAUDE ALFA","uni":"CLINICA CIRURGICA","at":9100057,"nome":"KARINA ANTONIO EXEMPLO","dias":2,"obs":"Validade vencida"},{"motivo":"Guia","pri":"Média","conv":"PLANO SAUDE ALFA","uni":"CLINICA CIRURGICA","at":9100064,"nome":"CARLA REGINA AMOSTRA","dias":0,"obs":"Sem guia"},{"motivo":"Guia","pri":"Média","conv":"PLANO SAUDE ALFA","uni":"MATERNIDADE","at":9100018,"nome":"CAIO MARIA AMOSTRA","dias":8,"obs":"Validade vencida"},{"motivo":"Guia","pri":"Média","conv":"PLANO SAUDE ALFA","uni":"MATERNIDADE","at":9100020,"nome":"SAMUEL AUGUSTO MODELO","dias":6,"obs":"Sem guia"},{"motivo":"Guia","pri":"Média","conv":"PLANO SAUDE ALFA","uni":"PEDIATRIA","at":9100021,"nome":"KARINA APARECIDA MODELO","dias":9,"obs":"Validade vencida"},{"motivo":"Guia","pri":"Média","conv":"PLANO SAUDE ALFA","uni":"PEDIATRIA","at":9100023,"nome":"KARINA CRISTINA EXEMPLO","dias":5,"obs":"Validade vencida"},{"motivo":"Guia","pri":"Alta","conv":"PLANO SAUDE ALFA","uni":"UTI NEONATAL","at":9100030,"nome":"ELISA BEATRIZ DEMONSTRACAO","dias":14,"obs":"Validade vencida"},{"motivo":"Guia","pri":"Alta","conv":"PLANO SAUDE ALFA","uni":"UTI PEDIATRICA","at":9100033,"nome":"DIEGO MARIA AMOSTRA","dias":11,"obs":"Validade vencida"},{"motivo":"Guia","pri":"Média","conv":"PLANO SAUDE ALFA","uni":"UTI PEDIATRICA","at":9100056,"nome":"GABRIELA APARECIDA TESTE","dias":2,"obs":"Validade vencida"},{"motivo":"Guia","pri":"Média","conv":"PLANO SAUDE BETA","uni":"CLINICA CIRURGICA","at":9100039,"nome":"FABIO APARECIDA AMOSTRA","dias":8,"obs":"Validade vencida"},{"motivo":"Guia","pri":"Média","conv":"PLANO SAUDE BETA","uni":"CLINICA MEDICA","at":9100037,"nome":"DANIELA MARIA EXEMPLO","dias":6,"obs":"Validade vencida"},{"motivo":"Guia","pri":"Média","conv":"PLANO SAUDE BETA","uni":"CLINICA MEDICA","at":9100051,"nome":"KARINA REGINA EXEMPLO","dias":4,"obs":"Sem guia"},{"motivo":"Guia","pri":"Alta","conv":"PLANO SAUDE BETA","uni":"UTI ADULTO","at":9100036,"nome":"FERNANDA REGINA DEMONSTRACAO","dias":9,"obs":"Validade vencida"},{"motivo":"Guia","pri":"Alta","conv":"PLANO SAUDE BETA","uni":"UTI ADULTO","at":9100046,"nome":"HEITOR LUIZ MODELO","dias":21,"obs":"Sem guia"},{"motivo":"Guia","pri":"Média","conv":"PLANO SAUDE BETA","uni":"UTI NEONATAL","at":9100058,"nome":"BRUNO AUGUSTO MODELO","dias":2,"obs":"Sem guia"}],"pendencias":[{"at":9100008,"nome":"HEITOR REGINA EXEMPLO","conv":"PLANO SAUDE ALFA","uni":"CLINICA MEDICA","tipo":"Assistencial","desc":"Aguardando resultado de exame","resp":"Auditoria","aberta":"02/03/2026","abertaIso":"2026-03-02T00:00","resolvida":"","resolvidaIso":"","sit":"Aberta","dias":5,"livre":false},{"at":9100014,"nome":"GABRIELA BEATRIZ FICTICIO","conv":"PLANO SAUDE ALFA","uni":"CLINICA CIRURGICA","tipo":"Administrativa","desc":"Prorrogação não solicitada pelo hospital","resp":"Auditoria","aberta":"03/03/2026","abertaIso":"2026-03-03T00:00","resolvida":"","resolvidaIso":"","sit":"Aberta","dias":4,"livre":false},{"at":9100012,"nome":"ANA HENRIQUE MODELO","conv":"PLANO SAUDE ALFA","uni":"CLINICA CIRURGICA","tipo":"Barreira à alta","desc":"Aguardando liberação de home care","resp":"Auditoria","aberta":"04/03/2026","abertaIso":"2026-03-04T00:00","resolvida":"","resolvidaIso":"","sit":"Aberta","dias":3,"livre":false},{"at":9100016,"nome":"FABIO REGINA AMOSTRA","conv":"PLANO SAUDE ALFA","uni":"MATERNIDADE","tipo":"Barreira à alta","desc":"Sem vaga em hospital de retaguarda","resp":"Auditoria","aberta":"04/03/2026","abertaIso":"2026-03-04T00:00","resolvida":"","resolvidaIso":"","sit":"Aberta","dias":3,"livre":false},{"at":9100026,"nome":"ISABELA APARECIDA TESTE","conv":"PLANO SAUDE ALFA","uni":"UTI ADULTO","tipo":"Administrativa","desc":"Relatório médico pendente","resp":"Auditoria","aberta":"03/03/2026","abertaIso":"2026-03-03T00:00","resolvida":"04/03/2026","resolvidaIso":"2026-03-04T00:00","sit":"Resolvida","dias":1,"livre":false}],"huddle":[{"data":"04/03/2026","dataIso":"2026-03-04T00:00","at":9100012,"nome":"ANA HENRIQUE MODELO","enc":"Cobrar retorno da operadora","resp":"Auditoria","prazo":"03/03/2026","prazoIso":"2026-03-03T00:00","concl":"","conclIso":"","sit":"Atrasado"},{"data":"04/03/2026","dataIso":"2026-03-04T00:00","at":9100014,"nome":"GABRIELA BEATRIZ FICTICIO","enc":"Cobrar retorno da operadora","resp":"Auditoria","prazo":"04/03/2026","prazoIso":"2026-03-04T00:00","concl":"","conclIso":"","sit":"Atrasado"},{"data":"04/03/2026","dataIso":"2026-03-04T00:00","at":9100008,"nome":"HEITOR REGINA EXEMPLO","enc":"Cobrar retorno da operadora","resp":"Auditoria","prazo":"05/03/2026","prazoIso":"2026-03-05T00:00","concl":"","conclIso":"","sit":"Atrasado"}],"indicadores":{"colunas":["Mês","Hospital","Convênio","Censos processados","Pacientes-dia","Média de internados por censo","Pacientes distintos","Admissões","Saídas","Permanência média das saídas (dias)","% em longa permanência (último censo)","Pendências abertas no mês","Pendências resolvidas no mês","Tempo médio de resolução (dias)"],"linhas":[["03/2026","HOSPITAL EXEMPLO","PLANO SAUDE ALFA",6,197,32.8,41,13,6,4.2,22.9,5,1,1.0],["03/2026","HOSPITAL EXEMPLO","PLANO SAUDE BETA",6,94,15.7,25,13,8,4.2,23.5,0,0,null]]}}</script>
+<script>
+"use strict";
+const D = JSON.parse(document.getElementById("dados").textContent) || {
+  execucao: {}, geradoEm: "", censo: "", hospitais: [], limites: {}, grupos: {}, pacientes: [], evolucao: [],
+  paraHoje: [], pendencias: [], huddle: [], indicadores: { colunas: [], linhas: [] } };
+const SVG = "http://www.w3.org/2000/svg";
+const est = { conv: "", uni: "", pri: "", sit: "Internado", q: "", aba: "pac",
+              ord: { pac: { c: "pri", d: 1 } }, aberto: null, limite: 100 };
+const ORD_PRI = { "Alta": 0, "Média": 1, "Baixa": 2, "": 3 };
+const FAIXAS = ["Normal", "Atenção", "Longa permanência"];
+const COR_FAIXA = { "Normal": "var(--s-normal)", "Atenção": "var(--s-atencao)",
+                    "Longa permanência": "var(--s-longa)" };
+
+/* ---------- utilitários de DOM (sempre textContent, nunca innerHTML com dados) ---------- */
+function el(tag, attrs, filhos) {
+  const e = document.createElement(tag);
+  for (const k in (attrs || {})) {
+    if (k === "text") e.textContent = attrs[k];
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), attrs[k]);
+    else if (attrs[k] !== null && attrs[k] !== undefined) e.setAttribute(k, attrs[k]);
+  }
+  (filhos || []).forEach(f => f && e.appendChild(typeof f === "string" ? document.createTextNode(f) : f));
+  return e;
+}
+function s(tag, attrs, texto) {
+  const e = document.createElementNS(SVG, tag);
+  for (const k in (attrs || {})) e.setAttribute(k, attrs[k]);
+  if (texto !== undefined) e.textContent = texto;
+  return e;
+}
+function limpar(no) { while (no.firstChild) no.removeChild(no.firstChild); return no; }
+function num(v, casas) {
+  return v === null || v === undefined || v === "" ? "" :
+    Number(v).toLocaleString("pt-BR", { minimumFractionDigits: casas || 0, maximumFractionDigits: casas || 0 });
+}
+function classe(t) {
+  return { "Alta": "alta", "Média": "media", "Baixa": "baixa", "Normal": "normal",
+           "Atenção": "atencao", "Longa permanência": "longa", "OK": "ok", "Sem guia": "critico",
+           "Validade vencida": "critico", "Atrasado": "critico", "Aberta": "aviso",
+           "Em aberto": "aviso", "Resolvida": "ok", "Concluído": "ok" }[t] || (t && t.startsWith("Vence") ? "aviso" : "");
+}
+function selo(t) {
+  return t ? el("span", { class: "sel " + classe(t) }, [el("i", { "aria-hidden": "true" }), t]) : el("span");
+}
+const dica = document.getElementById("dica");
+function comDica(no, texto) {
+  no.addEventListener("mousemove", ev => {
+    dica.textContent = texto; dica.classList.add("on");
+    const x = Math.min(ev.clientX + 14, window.innerWidth - dica.offsetWidth - 8);
+    dica.style.left = x + "px"; dica.style.top = (ev.clientY + 14) + "px";
+  });
+  no.addEventListener("mouseleave", () => dica.classList.remove("on"));
+  no.appendChild(s("title", {}, texto));
+}
+
+/* ---------- filtros ---------- */
+function passa(p, ignorarUnidade) {
+  if (est.conv && p.conv !== est.conv) return false;
+  if (!ignorarUnidade && est.uni && p.uni !== est.uni) return false;
+  if (est.pri && p.pri !== est.pri) return false;
+  if (est.sit && p.sit !== est.sit) return false;
+  if (est.q) {
+    const q = est.q.toLowerCase();
+    if (!(p.nome.toLowerCase().includes(q) || String(p.at).includes(q))) return false;
+  }
+  return true;
+}
+function passaLista(x) {           // listas auxiliares: só convênio, unidade e busca
+  if (est.conv && x.conv && x.conv !== est.conv) return false;
+  if (est.uni && x.uni && x.uni !== est.uni) return false;
+  if (est.q) {
+    const q = est.q.toLowerCase();
+    if (!((x.nome || "").toLowerCase().includes(q) || String(x.at || "").includes(q))) return false;
+  }
+  return true;
+}
+function opcoes(sel, valores, rotuloTodos, atual) {
+  limpar(sel).appendChild(el("option", { value: "", text: rotuloTodos }));
+  valores.forEach(v => sel.appendChild(el("option", { value: v, text: v })));
+  sel.value = atual;
+}
+function montarFiltros() {
+  const unicos = k => [...new Set(D.pacientes.map(p => p[k]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  opcoes(fConv, unicos("conv"), "Todos", est.conv);
+  opcoes(fUni, unicos("uni"), "Todas", est.uni);
+  opcoes(fPri, ["Alta", "Média", "Baixa"], "Todas", est.pri);
+  limpar(fSit);
+  [["Internado", "Internados"], ["Saiu do censo", "Saíram do censo"], ["", "Todos"]]
+    .forEach(o => fSit.appendChild(el("option", { value: o[0], text: o[1] })));
+  fSit.value = est.sit; fBusca.value = est.q;
+}
+
+/* ---------- indicadores principais ---------- */
+function kpi(rotulo, valor, detalhe) {
+  return el("div", { class: "kpi" }, [el("div", { class: "rot", text: rotulo }),
+    el("div", { class: "val", text: valor }), el("div", { class: "det", text: detalhe || "" })]);
+}
+function desenharKpis() {
+  const base = D.pacientes.filter(p => (!est.conv || p.conv === est.conv) && (!est.uni || p.uni === est.uni));
+  const inter = base.filter(p => p.sit === "Internado");
+  const dias = inter.map(p => p.dias).filter(d => d !== null);
+  const media = dias.length ? dias.reduce((a, b) => a + b, 0) / dias.length : null;
+  const longa = inter.filter(p => p.faixa === "Longa permanência").length;
+  const entradas = inter.filter(p => D.grupos[p.g] && D.grupos[p.g].anterior && p.pc === D.grupos[p.g].atual).length;
+  const saidas = base.filter(p => p.sit !== "Internado" && D.grupos[p.g] && p.uc === D.grupos[p.g].anterior).length;
+  const temAnterior = Object.values(D.grupos).some(g => g.anterior);
+  const guia = inter.filter(p => ["critico", "aviso"].includes(classe(p.guia))).length;
+  const pend = D.pendencias.filter(x => x.sit === "Aberta" && passaLista(x)).length;
+  const k = limpar(document.getElementById("kpis"));
+  k.appendChild(kpi("Internados", num(inter.length),
+    temAnterior ? `${entradas} entrada(s) e ${saidas} saída(s) desde o censo anterior` : "Primeiro censo processado"));
+  k.appendChild(kpi("Permanência média", media === null ? "–" : num(media, 1) + " dias",
+    dias.length ? "Maior: " + num(Math.max(...dias)) + " dias" : ""));
+  k.appendChild(kpi("Longa permanência", num(longa),
+    inter.length ? num(100 * longa / inter.length, 1) + "% dos internados" : ""));
+  k.appendChild(kpi("Prioridade alta", num(inter.filter(p => p.pri === "Alta").length),
+    num(inter.filter(p => p.pri === "Média").length) + " em prioridade média"));
+  k.appendChild(kpi("Alertas de guia", num(guia), "Guia zerada, vencida ou a vencer"));
+  k.appendChild(kpi("Pendências em aberto", num(pend),
+    num(D.huddle.filter(h => h.sit !== "Concluído").length) + " encaminhamento(s) de huddle em aberto"));
+}
+
+/* ---------- gráficos ---------- */
+function vazio(no, texto) { limpar(no).appendChild(el("p", { class: "vazio", text: texto })); }
+
+function graficoUnidades() {
+  const no = document.getElementById("gUni");
+  const leg = limpar(document.getElementById("legUni"));
+  FAIXAS.forEach(f => leg.appendChild(el("span", {}, [el("i", { style: "background:" + COR_FAIXA[f] }), f])));
+  const inter = D.pacientes.filter(p => p.sit === "Internado" && passa(p, true));
+  const mapa = {};
+  inter.forEach(p => { (mapa[p.uni] = mapa[p.uni] || { "Normal": 0, "Atenção": 0, "Longa permanência": 0 })[p.faixa || "Normal"]++; });
+  const linhas = Object.keys(mapa).map(u => ({ u, f: mapa[u], t: FAIXAS.reduce((a, f) => a + mapa[u][f], 0) }))
+    .sort((a, b) => b.t - a.t || a.u.localeCompare(b.u));
+  if (!linhas.length) return vazio(no, "Nenhum paciente internado com os filtros atuais.");
+  const W = 520, x0 = 170, x1 = 478, hl = 26, H = linhas.length * hl + 6;
+  const max = Math.max(...linhas.map(l => l.t));
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img",
+    "aria-label": "Internados por unidade e faixa de permanência" });
+  linhas.forEach((l, i) => {
+    const y = i * hl + 3, ativo = est.uni === l.u;
+    const g = s("g", { class: "clicavel", tabindex: "0", role: "button",
+      "aria-pressed": ativo ? "true" : "false", "aria-label": `${l.u}: ${l.t} internados` });
+    g.appendChild(s("rect", { class: "fundo", x: 0, y, width: W, height: hl, rx: 4 }));
+    const rot = l.u.length > 24 ? l.u.slice(0, 23) + "…" : l.u;
+    g.appendChild(s("text", { x: x0 - 8, y: y + hl / 2 + 4, "text-anchor": "end",
+      class: ativo ? "forte" : "" }, rot));
+    let x = x0;
+    FAIXAS.forEach(f => {
+      const w = l.f[f] / max * (x1 - x0);
+      if (w > 0) { g.appendChild(s("rect", { x, y: y + 6, width: Math.max(w - 2, 1.5), height: hl - 12,
+        rx: 3, fill: COR_FAIXA[f] })); x += w; }
+    });
+    g.appendChild(s("text", { x: x + 4, y: y + hl / 2 + 4, class: "forte" }, String(l.t)));
+    comDica(g, `${l.u}\nNormal: ${l.f["Normal"]}\nAtenção: ${l.f["Atenção"]}\nLonga permanência: ${l.f["Longa permanência"]}`);
+    const alternar = () => { est.uni = ativo ? "" : l.u; tudo(); };
+    g.addEventListener("click", alternar);
+    g.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); alternar(); } });
+    svg.appendChild(g);
+  });
+  limpar(no).appendChild(svg);
+}
+
+function graficoDias() {
+  const no = document.getElementById("gDias");
+  const inter = D.pacientes.filter(p => p.sit === "Internado" && passa(p) && p.dias !== null);
+  if (!inter.length) return vazio(no, "Nenhum paciente internado com os filtros atuais.");
+  const faixas = [["0 a 3", 0, 3], ["4 a 7", 4, 7], ["8 a 15", 8, 15], ["16 a 30", 16, 30], ["31 ou mais", 31, 1e9]];
+  const cont = faixas.map(f => inter.filter(p => p.dias >= f[1] && p.dias <= f[2]).length);
+  const W = 520, H = 210, base = 170, topo = 22, max = Math.max(...cont, 1);
+  const passo = (W - 40) / faixas.length, lb = Math.min(56, passo - 20);
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Distribuição do tempo de internação" });
+  svg.appendChild(s("line", { x1: 16, x2: W - 16, y1: base, y2: base, stroke: "var(--axis)" }));
+  faixas.forEach((f, i) => {
+    const cx = 20 + passo * i + passo / 2, h = cont[i] / max * (base - topo);
+    const g = s("g", {});
+    g.appendChild(s("rect", { class: "fundo", x: cx - passo / 2 + 2, y: 0, width: passo - 4, height: H }));
+    if (h > 0) g.appendChild(s("path", { fill: "var(--s-normal)",
+      d: `M${cx - lb / 2},${base} V${base - h + 4} Q${cx - lb / 2},${base - h} ${cx - lb / 2 + 4},${base - h} H${cx + lb / 2 - 4} Q${cx + lb / 2},${base - h} ${cx + lb / 2},${base - h + 4} V${base} Z` }));
+    g.appendChild(s("text", { x: cx, y: base - h - 6, "text-anchor": "middle", class: "forte" }, String(cont[i])));
+    g.appendChild(s("text", { x: cx, y: base + 16, "text-anchor": "middle" }, f[0]));
+    g.appendChild(s("text", { x: cx, y: base + 30, "text-anchor": "middle" }, "dias"));
+    comDica(g, `${f[0]} dias: ${cont[i]} paciente(s)\n${num(100 * cont[i] / inter.length, 1)}% dos internados`);
+    svg.appendChild(g);
+  });
+  limpar(no).appendChild(svg);
+}
+
+function graficoEvolucao() {
+  const no = document.getElementById("gEvo");
+  const mapa = {};
+  D.evolucao.filter(e => (!est.conv || e.conv === est.conv) && (!est.uni || e.uni === est.uni))
+    .forEach(e => { (mapa[e.iso] = mapa[e.iso] || { fmt: e.fmt, n: 0 }).n += e.n; });
+  const pts = Object.keys(mapa).sort().map(k => mapa[k]);
+  if (pts.length < 2) return vazio(no, pts.length
+    ? `Um censo processado (${pts[0].fmt}): ${pts[0].n} internado(s). A evolução aparece a partir do segundo censo.`
+    : "Nenhum censo com os filtros atuais.");
+  const W = 520, H = 210, x0 = 34, x1 = W - 16, y0 = 18, y1 = 172;
+  const max = Math.max(...pts.map(p => p.n)), teto = Math.max(Math.ceil(max / 4) * 4, 4);
+  const X = i => x0 + (x1 - x0) * i / (pts.length - 1), Y = v => y1 - (y1 - y0) * v / teto;
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Evolução de internados por censo" });
+  [0, teto / 2, teto].forEach(v => {
+    svg.appendChild(s("line", { x1: x0, x2: x1, y1: Y(v), y2: Y(v), stroke: v ? "var(--grid)" : "var(--axis)" }));
+    svg.appendChild(s("text", { x: x0 - 6, y: Y(v) + 4, "text-anchor": "end" }, String(v)));
+  });
+  svg.appendChild(s("path", { d: pts.map((p, i) => (i ? "L" : "M") + X(i) + "," + Y(p.n)).join(" "),
+    fill: "none", stroke: "var(--s-normal)", "stroke-width": 2, "stroke-linejoin": "round" }));
+  const cada = Math.ceil(pts.length / 6);
+  pts.forEach((p, i) => {
+    const g = s("g", {});
+    g.appendChild(s("circle", { cx: X(i), cy: Y(p.n), r: 14, fill: "transparent" }));
+    g.appendChild(s("circle", { cx: X(i), cy: Y(p.n), r: 4.5, fill: "var(--s-normal)",
+      stroke: "var(--card)", "stroke-width": 2 }));
+    if (i === pts.length - 1) g.appendChild(s("text", { x: X(i), y: Y(p.n) - 10, "text-anchor": "end", class: "forte" }, String(p.n)));
+    if (i % cada === 0 || i === pts.length - 1)
+      svg.appendChild(s("text", { x: X(i), y: y1 + 16, "text-anchor": i === 0 ? "start" : i === pts.length - 1 ? "end" : "middle" }, p.fmt.slice(0, 5)));
+    comDica(g, `Censo de ${p.fmt}\n${p.n} internado(s)`);
+    svg.appendChild(g);
+  });
+  limpar(no).appendChild(svg);
+}
+
+function graficoPendencias() {
+  const no = document.getElementById("gPend");
+  const abertas = D.pendencias.filter(x => x.sit === "Aberta" && passaLista(x));
+  if (!abertas.length) return vazio(no, "Nenhuma pendência em aberto. Registre na aba Pendências da planilha.");
+  const mapa = {};
+  abertas.forEach(x => { mapa[x.tipo] = (mapa[x.tipo] || 0) + 1; });
+  const linhas = Object.keys(mapa).map(t => ({ t, n: mapa[t] })).sort((a, b) => b.n - a.n);
+  const W = 520, x0 = 170, x1 = 478, hl = 30, H = linhas.length * hl + 6, max = linhas[0].n;
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Pendências em aberto por tipo" });
+  linhas.forEach((l, i) => {
+    const y = i * hl + 3, w = Math.max(l.n / max * (x1 - x0), 2), g = s("g", {});
+    g.appendChild(s("rect", { class: "fundo", x: 0, y, width: W, height: hl }));
+    g.appendChild(s("text", { x: x0 - 8, y: y + hl / 2 + 4, "text-anchor": "end" }, l.t));
+    g.appendChild(s("rect", { x: x0, y: y + 7, width: w, height: hl - 14, rx: 3, fill: "var(--s-normal)" }));
+    g.appendChild(s("text", { x: x0 + w + 6, y: y + hl / 2 + 4, class: "forte" }, String(l.n)));
+    comDica(g, `${l.t}: ${l.n} pendência(s) em aberto`);
+    svg.appendChild(g);
+  });
+  limpar(no).appendChild(svg);
+}
+
+/* ---------- tabelas ---------- */
+function tabela(chave, colunas, linhas, aoClicar, detalhe) {
+  const ord = est.ord[chave];
+  if (ord) {
+    const col = colunas.find(c => c.k === ord.c);
+    if (col) linhas = linhas.slice().sort((a, b) => {
+      const va = col.ord ? col.ord(a) : a[col.k], vb = col.ord ? col.ord(b) : b[col.k];
+      if (va === vb) return 0;
+      if (va === null || va === undefined || va === "") return 1;
+      if (vb === null || vb === undefined || vb === "") return -1;
+      return (typeof va === "number" && typeof vb === "number" ? va - vb : String(va).localeCompare(String(vb), "pt-BR")) * ord.d;
+    });
+  }
+  const thead = el("tr");
+  colunas.forEach(c => {
+    const ativo = ord && ord.c === c.k;
+    thead.appendChild(el("th", { class: c.num ? "num" : null, scope: "col",
+      "aria-sort": ativo ? (ord.d > 0 ? "ascending" : "descending") : null },
+      [el("button", { type: "button", text: c.t + (ativo ? (ord.d > 0 ? " ▲" : " ▼") : ""),
+        onclick: () => { est.ord[chave] = { c: c.k, d: ativo ? -ord.d : 1 }; desenharAba(); } })]));
+  });
+  const corpo = el("tbody");
+  const visiveis = linhas.slice(0, est.limite);
+  visiveis.forEach(l => {
+    const tr = el("tr", aoClicar ? { class: "linha", tabindex: "0", onclick: () => aoClicar(l),
+      onkeydown: ev => { if (ev.key === "Enter") aoClicar(l); } } : {});
+    colunas.forEach(c => {
+      const v = c.f ? c.f(l) : l[c.k];
+      tr.appendChild(el("td", { class: c.num ? "num" : null },
+        [v instanceof Node ? v : (v === null || v === undefined ? "" : String(v))]));
+    });
+    corpo.appendChild(tr);
+    if (detalhe && est.aberto === l.at) corpo.appendChild(
+      el("tr", { class: "detalhe" }, [el("td", { colspan: String(colunas.length) }, [detalhe(l)])]));
+  });
+  const cx = el("div", {}, [el("div", { class: "rolagem" },
+    [el("table", {}, [el("thead", {}, [thead]), corpo])])]);
+  if (!linhas.length) cx.appendChild(el("p", { class: "vazio", text: "Nenhum registro com os filtros atuais." }));
+  if (linhas.length > visiveis.length) cx.appendChild(el("button", { class: "btn mais", type: "button",
+    text: `Mostrar mais (${linhas.length - visiveis.length} restantes)`,
+    onclick: () => { est.limite += 100; desenharAba(); } }));
+  return cx;
+}
+function detalhePaciente(p) {
+  const item = (r, v) => v ? el("div", {}, [el("b", { text: r + ": " }), v]) : null;
+  return el("div", { class: "dl" }, [
+    X().podeEditar ? el("div", {}, [el("button", { class: "btn pequeno", type: "button",
+      text: "Escrever anotações", onclick: ev => { ev.stopPropagation(); entrarEdicao(); } })]) : null,
+    item("Motivo da prioridade", p.mot), item("Diagnóstico", p.diag), item("Parecer", p.par),
+    item("Pendência", p.pend), item("OPME", p.opme), item("Home care", p.hc),
+    item("Idade", p.idade), item("Enfermaria e leito", p.leito), item("Médico", p.med),
+    item("Origem", p.orig), item("Validade da guia", p.val), item("Hospital", p.hosp),
+    item("Último censo em que constou", p.ucFmt)]);
+}
+const ABAS = [
+  { id: "pac", t: "Pacientes", n: () => D.pacientes.filter(p => passa(p)).length, f: () => tabela("pac", [
+      { k: "pri", t: "Prioridade", f: p => selo(p.pri), ord: p => ORD_PRI[p.pri] },
+      { k: "nome", t: "Paciente" }, { k: "at", t: "Atendimento", num: true },
+      { k: "conv", t: "Convênio" }, { k: "uni", t: "Unidade" },
+      { k: "int", t: "Internação", ord: p => p.intIso }, { k: "dias", t: "Dias", num: true },
+      { k: "faixa", t: "Faixa", f: p => selo(p.faixa) }, { k: "guia", t: "Guia", f: p => selo(p.guia) },
+      { k: "npend", t: "Pendências", num: true, f: p => p.npend || "" },
+      { k: "sit", t: "Situação" }],
+      D.pacientes.filter(p => passa(p)),
+      p => { if (EDICAO()) abrirEdicao(p); else { est.aberto = est.aberto === p.at ? null : p.at; desenharAba(); } },
+      detalhePaciente) },
+  { id: "hoje", t: "Para hoje", n: () => D.paraHoje.filter(passaLista).length, f: () => tabela("hoje", [
+      { k: "motivo", t: "Motivo" }, { k: "pri", t: "Prioridade", f: x => selo(x.pri), ord: x => ORD_PRI[x.pri] },
+      { k: "nome", t: "Paciente" }, { k: "at", t: "Atendimento", num: true }, { k: "uni", t: "Unidade" },
+      { k: "dias", t: "Dias", num: true }, { k: "obs", t: "Observação" }], D.paraHoje.filter(passaLista)) },
+  { id: "pend", t: "Pendências", n: () => D.pendencias.filter(passaLista).length, f: () => tabela("pend", [
+      { k: "sit", t: "Situação", f: x => selo(x.sit) }, { k: "tipo", t: "Tipo" }, { k: "nome", t: "Paciente" },
+      { k: "at", t: "Atendimento", num: true }, { k: "desc", t: "Descrição" }, { k: "resp", t: "Responsável" },
+      { k: "aberta", t: "Aberta em", ord: x => x.abertaIso }, { k: "resolvida", t: "Resolvida em" },
+      { k: "dias", t: "Dias em aberto", num: true }], D.pendencias.filter(passaLista)) },
+  { id: "hud", t: "Huddle", n: () => D.huddle.filter(passaLista).length, f: () => tabela("hud", [
+      { k: "sit", t: "Situação", f: x => selo(x.sit) }, { k: "data", t: "Data", ord: x => x.dataIso },
+      { k: "nome", t: "Paciente" }, { k: "at", t: "Atendimento", num: true },
+      { k: "enc", t: "Encaminhamento" }, { k: "resp", t: "Responsável" }, { k: "prazo", t: "Prazo" },
+      { k: "concl", t: "Concluído em" }], D.huddle.filter(passaLista)) },
+  { id: "ind", t: "Indicadores mensais", n: () => D.indicadores.linhas.length, f: () => {
+      const cols = D.indicadores.colunas.map((c, i) => ({ k: String(i), t: c, num: i > 2,
+        f: l => typeof l[i] === "number" ? num(l[i], Number.isInteger(l[i]) ? 0 : 1) : (l[i] || "") }));
+      return tabela("ind", cols, D.indicadores.linhas.filter(l => !est.conv || l[2] === est.conv)); } },
+];
+function desenharAbas() {
+  const no = limpar(document.getElementById("abas"));
+  ABAS.forEach(a => no.appendChild(el("button", { class: "aba", type: "button", role: "tab",
+    "aria-selected": est.aba === a.id ? "true" : "false",
+    onclick: () => { est.aba = a.id; est.limite = 100; desenharAbas(); desenharAba(); } },
+    [a.t + " ", el("span", { class: "n", text: "(" + a.n() + ")" })])));
+}
+function desenharAba() {
+  limpar(document.getElementById("painelAba")).appendChild(ABAS.find(a => a.id === est.aba).f());
+}
+
+/* ---------- ciclo ---------- */
+function tudo() {
+  montarFiltros(); desenharKpis(); graficoUnidades(); graficoDias(); graficoEvolucao();
+  graficoPendencias(); desenharAbas(); desenharAba();
+}
+const fConv = document.getElementById("fConv"), fUni = document.getElementById("fUni"),
+      fPri = document.getElementById("fPri"), fSit = document.getElementById("fSit"),
+      fBusca = document.getElementById("fBusca");
+fConv.addEventListener("change", () => { est.conv = fConv.value; tudo(); });
+fUni.addEventListener("change", () => { est.uni = fUni.value; tudo(); });
+fPri.addEventListener("change", () => { est.pri = fPri.value; tudo(); });
+fSit.addEventListener("change", () => { est.sit = fSit.value; tudo(); });
+let espera;
+fBusca.addEventListener("input", () => { clearTimeout(espera); espera = setTimeout(() => {
+  est.q = fBusca.value.trim(); desenharKpis(); graficoUnidades(); graficoDias(); graficoPendencias();
+  desenharAbas(); desenharAba(); }, 200); });
+document.getElementById("limpar").addEventListener("click", () => {
+  Object.assign(est, { conv: "", uni: "", pri: "", sit: "Internado", q: "", limite: 100 }); tudo(); });
+
+document.getElementById("subtitulo").textContent =
+  (D.hospitais.join(" · ") || "Sem dados") + (D.censo ? " · Censo mais recente: " + D.censo : "");
+document.getElementById("gerado").textContent = D.geradoEm ? "Atualizado em " + D.geradoEm : "";
+if (D.limites.enfLonga !== undefined) document.getElementById("regras").textContent =
+  ` Faixas de permanência: demais unidades, atenção acima de ${D.limites.enfAtencao} e longa acima de ${D.limites.enfLonga} dias; UTI, atenção acima de ${D.limites.utiAtencao} e longa acima de ${D.limites.utiLonga} dias.`;
+
+/* ---------- atualização e modo de edição ----------
+   Aberto direto do disco, o painel é só de leitura: para atualizar ou editar, ele
+   pede ao Windows que rode o programa (endereço censohospitalar://).
+   No modo de edição, o próprio programa serve esta página em http://127.0.0.1 e
+   recebe as gravações; nada sai do computador. */
+const X = () => D.execucao || {};
+const EDICAO = () => X().modo === "edicao";
+const aviso = document.getElementById("aviso"), botao = document.getElementById("atualizar"),
+      botaoEditar = document.getElementById("editar");
+function avisar(texto, erro) {
+  aviso.textContent = texto; aviso.hidden = !texto; aviso.classList.toggle("erro", !!erro);
+}
+function carregarScript(src, aoCarregar, aoFalhar) {
+  const sc = document.createElement("script");
+  sc.src = src + (src.includes("?") ? "&" : "?") + "t=" + Date.now();
+  sc.onload = () => { sc.remove(); aoCarregar && aoCarregar(); };
+  sc.onerror = () => { sc.remove(); aoFalhar && aoFalhar(); };
+  document.head.appendChild(sc);
+}
+function resumoDaExecucao(e) {
+  const p = [`${e.processados} PDF(s) processado(s)`];
+  if (e.repetidos) p.push(`${e.repetidos} repetido(s)`);
+  if (e.comErro) p.push(`${e.comErro} com erro (veja a pasta PDFs\\com_erro)`);
+  p.push(`${e.novos} paciente(s) novo(s)`, `${e.saidas} saída(s)`);
+  return `Última atualização, em ${e.quando}: ` + p.join(" · ") + ".";
+}
+async function api(caminho, corpo) {
+  try {
+    const r = await fetch(caminho, { method: "POST", body: JSON.stringify(corpo || {}),
+      headers: { "Content-Type": "application/json", "X-Censo-Token": X().token } });
+    const j = await r.json();
+    if (j.dados) Object.keys(j.dados).forEach(k => { D[k] = j.dados[k]; });
+    return Object.assign({ ok: r.ok, status: r.status }, j);
+  } catch (e) {
+    return { ok: false, status: 0, mensagem: "O programa não respondeu. Ele pode ter sido fechado: abra o painel de novo para continuar." };
+  }
+}
+const SEM_RESPOSTA = "O programa não respondeu. Se for a primeira vez neste computador (ou se a pasta mudou de lugar), abra a pasta sistema e dê dois cliques em \"Atualizar planilha.bat\" uma vez.";
+
+function atualizarPeloWindows() {
+  let antes = null;
+  const inicio = Date.now();
+  botao.disabled = true;
+  avisar("Atualizando. Se o navegador perguntar, permita abrir o programa. A página recarrega sozinha ao terminar.");
+  window.__censoEstado = e => { antes = e.id; };
+  carregarScript("sistema/estado.js");
+  setTimeout(() => { window.location.href = X().protocolo + "://atualizar"; }, 400);
+  const relogio = setInterval(() => {
+    window.__censoEstado = e => {
+      if (e.id === antes) return;
+      clearInterval(relogio);
+      if (e.codigo === 0) { window.location.reload(); return; }
+      botao.disabled = false;
+      avisar(e.mensagem || "A atualização não foi concluída.", true);
+    };
+    carregarScript("sistema/estado.js");
+    if (Date.now() - inicio > 120000) { clearInterval(relogio); botao.disabled = false; avisar(SEM_RESPOSTA, true); }
+  }, 1500);
+}
+async function atualizarNaEdicao() {
+  botao.disabled = true;
+  avisar("Atualizando…");
+  const r = await api("/api/atualizar");
+  botao.disabled = false;
+  tudo();
+  avisar(r.resumo && r.ok ? resumoDaExecucao(r.resumo) : (r.mensagem || "A atualização não foi concluída."),
+         !r.ok || (r.resumo && r.resumo.comErro > 0));
+}
+function entrarEdicao() {
+  let chamou = false;
+  const inicio = Date.now();
+  botaoEditar.disabled = true;
+  avisar("Abrindo o painel para edição. Se o navegador perguntar, permita abrir o programa.");
+  const chamar = () => { if (!chamou) { chamou = true; window.location.href = X().protocolo + "://editar"; } };
+  const tentar = () => {
+    let achou = false;
+    window.__censoServidor = sv => {
+      achou = true;
+      const url = `http://127.0.0.1:${Number(sv.porta)}/`;
+      carregarScript(url + "api/vivo.js", () => { clearInterval(relogio); window.location.href = url; }, chamar);
+    };
+    carregarScript("sistema/servidor.js", () => { if (!achou) chamar(); }, chamar);
+  };
+  const relogio = setInterval(() => {
+    if (Date.now() - inicio > 60000) { clearInterval(relogio); botaoEditar.disabled = false; avisar(SEM_RESPOSTA, true); }
+    else tentar();
+  }, 1500);
+  tentar();
+}
+
+/* ---------- janela de anotações do paciente ---------- */
+let nCampo = 0;
+function campo(rotulo, controle, cls) {
+  controle.id = "c" + (++nCampo);
+  return el("div", { class: "campo" + (cls ? " " + cls : "") }, [el("label", { for: controle.id, text: rotulo }), controle]);
+}
+function entrada(tipo, valor, max) {
+  const i = el("input", { type: tipo, maxlength: max || null });
+  i.value = valor || "";
+  return i;
+}
+function hojeIso() { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+function abrirEdicao(p) {
+  const dlg = limpar(document.getElementById("dlg"));
+  const base = { diag: p.diag, opme: p.opme, hc: p.hc, par: p.par, pend: p.pend };
+  const areas = {}, linhasP = [], linhasH = [];
+  const area = (rotulo, k) => {
+    const t = el("textarea", { rows: "3", maxlength: "4000" });
+    t.value = p[k] || ""; areas[k] = t;
+    return campo(rotulo, t);
+  };
+  const listaP = el("div"), listaH = el("div");
+  function remover(lista, linhas, reg, no) {
+    return el("button", { class: "btn pequeno", type: "button", text: "Excluir",
+      onclick: () => { linhas.splice(linhas.indexOf(reg), 1); lista.removeChild(no); } });
+  }
+  function novaPendencia(x) {
+    x = x || {};
+    const tipo = el("select");
+    [""].concat(D.tipos || []).forEach(t => tipo.appendChild(el("option", { value: t, text: t || "Escolha o tipo" })));
+    tipo.value = (D.tipos || []).includes(x.tipo) ? x.tipo : "";
+    const desc = entrada("text", x.desc, 2000), resp = entrada("text", x.resp, 200),
+          aberta = entrada("date", (x.abertaIso || "").slice(0, 10)),
+          resolvida = entrada("date", (x.resolvidaIso || "").slice(0, 10));
+    let mexeu = false;
+    resolvida.addEventListener("input", () => { mexeu = true; });
+    const reg = { ler: () => ({ tipo: tipo.value, desc: desc.value, resp: resp.value, aberta: aberta.value,
+      // texto que não é data, digitado na planilha, é devolvido como estava
+      resolvida: resolvida.value || (!mexeu && x.resolvida && !x.resolvidaIso ? x.resolvida : "") }) };
+    const no = el("div", { class: "item" });
+    [campo("Tipo", tipo), campo("Descrição", desc, "larga"), campo("Responsável", resp),
+     campo("Aberta em", aberta), campo("Resolvida em", resolvida),
+     el("div", { class: "acoes-item" }, [
+       el("button", { class: "btn pequeno", type: "button", text: "Resolver hoje",
+         onclick: () => { resolvida.value = hojeIso(); mexeu = true; } }),
+       remover(listaP, linhasP, reg, no)])].forEach(f => no.appendChild(f));
+    linhasP.push(reg); listaP.appendChild(no);
+    return desc;
+  }
+  function novoHuddle(x) {
+    x = x || {};
+    const enc = entrada("text", x.enc, 2000), resp = entrada("text", x.resp, 200),
+          prazo = entrada("date", (x.prazoIso || "").slice(0, 10)),
+          concl = entrada("date", (x.conclIso || "").slice(0, 10));
+    const reg = { ler: () => ({ enc: enc.value, resp: resp.value, prazo: prazo.value, concl: concl.value,
+      data: (x.dataIso || "").slice(0, 10) }) };
+    const no = el("div", { class: "item" });
+    [campo("Encaminhamento", enc, "larga"), campo("Responsável", resp), campo("Prazo", prazo),
+     campo("Concluído em", concl),
+     el("div", { class: "acoes-item" }, [
+       el("button", { class: "btn pequeno", type: "button", text: "Concluir hoje",
+         onclick: () => { concl.value = hojeIso(); } }),
+       remover(listaH, linhasH, reg, no)])].forEach(f => no.appendChild(f));
+    linhasH.push(reg); listaH.appendChild(no);
+    return enc;
+  }
+  D.pendencias.filter(x => x.at === p.at && !x.livre).forEach(novaPendencia);
+  D.huddle.filter(h => h.at === p.at).forEach(novoHuddle);
+
+  const ler = () => ({ at: p.at, hosp: p.hosp, base,
+    campos: Object.fromEntries(Object.keys(areas).map(k => [k, areas[k].value])),
+    pendencias: linhasP.map(r => r.ler()), huddle: linhasH.map(r => r.ler()) });
+  const erro = el("div", { class: "erro-dlg", role: "alert", hidden: "" });
+  const salvar = el("button", { class: "btn primario", type: "button", text: "Salvar na planilha" });
+  const fechar = () => {
+    if (JSON.stringify(ler()) !== inicial && !window.confirm("Descartar o que foi escrito?")) return;
+    dlg.close();
+  };
+  salvar.addEventListener("click", async () => {
+    salvar.disabled = true; erro.hidden = true;
+    const r = await api("/api/paciente", ler());
+    if (r.ok) { dlg.close(); tudo(); avisar(`Anotações de ${p.nome} gravadas na planilha.`); return; }
+    salvar.disabled = false; erro.textContent = r.mensagem || "Não foi possível salvar."; erro.hidden = false;
+    if (r.status === 409) {      // a planilha mudou: a base passa a ser o que está nela agora
+      const novo = D.pacientes.find(q => q.at === p.at && q.hosp === p.hosp);
+      if (novo) Object.keys(base).forEach(k => { base[k] = novo[k]; });
+      tudo();
+    }
+  });
+  const fatos = [p.uni, p.dias !== null ? p.dias + " dia(s)" : "", p.faixa, p.guia ? "Guia: " + p.guia : "",
+                 p.med ? "Médico: " + p.med : "", p.leito ? "Leito: " + p.leito : ""].filter(Boolean).join(" · ");
+  dlg.appendChild(el("div", { class: "dlg-topo" }, [
+    el("h2", { id: "dlgTitulo", text: p.nome }),
+    el("div", { class: "sub", text: `Atendimento ${p.at} · ${p.conv}` + (p.pri ? ` · Prioridade ${p.pri}` : "") }),
+    el("div", { class: "sub", text: fatos })]));
+  dlg.appendChild(el("div", { class: "dlg-corpo" }, [
+    el("div", { class: "grade2" }, [area("Diagnóstico", "diag"), area("Parecer", "par"),
+      area("OPME", "opme"), area("Home care", "hc"), area("Pendência (texto livre)", "pend")]),
+    el("h3", { text: "Pendências com tipo, responsável e datas" }), listaP,
+    el("button", { class: "btn pequeno", type: "button", text: "Adicionar pendência",
+      onclick: () => novaPendencia({ abertaIso: hojeIso() }).focus() }),
+    el("h3", { text: "Encaminhamentos do huddle" }), listaH,
+    el("button", { class: "btn pequeno", type: "button", text: "Adicionar encaminhamento",
+      onclick: () => novoHuddle().focus() })]));
+  dlg.appendChild(el("div", { class: "dlg-pe" }, [erro,
+    el("button", { class: "btn", type: "button", text: "Cancelar", onclick: fechar }), salvar]));
+  const inicial = JSON.stringify(ler());
+  dlg.oncancel = ev => { ev.preventDefault(); fechar(); };
+  dlg.showModal();
+  areas.diag.focus();
+}
+
+/* ---------- partida ---------- */
+botao.addEventListener("click", () => EDICAO() ? atualizarNaEdicao() : atualizarPeloWindows());
+botaoEditar.addEventListener("click", entrarEdicao);
+if (EDICAO()) {
+  botao.hidden = false;
+  document.getElementById("modo").hidden = false;
+  setInterval(() => fetch("/api/vivo.js", { cache: "no-store" }).catch(() =>
+    avisar("O programa foi fechado. Para continuar editando, abra o painel de novo.", true)), 60000);
+  avisar(D.pacientes.length
+    ? "Clique em um paciente para escrever diagnóstico, OPME, parecer, pendências e encaminhamentos. O que for salvo vai para a planilha."
+    : "Ainda não há dados. Coloque os PDFs do censo na pasta PDFs e clique em Atualizar agora.");
+} else if (X().demo) {
+  avisar("Demonstração com dados fictícios: hospital, convênios e pacientes são inventados. Use os filtros, clique nas unidades do gráfico e nos pacientes.");
+} else {
+  botao.hidden = !X().protocolo;
+  botaoEditar.hidden = !X().podeEditar;
+  if (!D.pacientes.length)
+    avisar("Ainda não há dados. Coloque os PDFs do censo na pasta PDFs e atualize. Na primeira vez neste computador, abra a pasta sistema e dê dois cliques em \"Atualizar planilha.bat\".");
+  else if (X().quando && !X().editado) avisar(resumoDaExecucao(X()), X().comErro > 0);
+}
+tudo();
+</script>
+</body>
+</html>

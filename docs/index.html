@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Auditoria de Internações: do PDF do censo ao painel</title>
+<meta name="description" content="Programa que lê o censo hospitalar em PDF, alimenta uma planilha de acompanhamento e gera um painel interativo para auditoria concorrente. Funciona no próprio computador, sem internet.">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #F8FAFC; --card: #FFFFFF; --ink: #0F172A; --ink-2: #475569; --border: #E2E8F0;
+  --muted: #EEF2F7; --primary: #1E40AF; --on-primary: #FFFFFF; --accent: #B45309; --ring: #1E40AF;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #0B1220; --card: #111827; --ink: #E5E7EB; --ink-2: #9CA3AF; --border: #243044;
+    --muted: #1A2436; --primary: #60A5FA; --on-primary: #0B1220; --accent: #FBBF24; --ring: #93C5FD;
+  }
+}
+* { box-sizing: border-box; }
+html { font-size: 16px; scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.6;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+a { color: var(--primary); }
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; border-radius: 4px; }
+header.barra { border-bottom: 1px solid var(--border); background: var(--card); }
+header.barra .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center;
+  justify-content: space-between; min-height: 60px; }
+.marca { font-weight: 700; letter-spacing: -.01em; }
+nav a { margin-left: 18px; text-decoration: none; color: var(--ink-2); font-weight: 600;
+  font-size: .95rem; padding: 10px 0; display: inline-block; }
+nav a:hover { color: var(--ink); }
+.heroi { padding: 64px 0 40px; }
+.sobre { color: var(--accent); font-weight: 700; font-size: .85rem; letter-spacing: .06em;
+  text-transform: uppercase; margin: 0 0 10px; }
+h1 { font-size: clamp(2rem, 4.6vw, 3.1rem); line-height: 1.12; letter-spacing: -.025em;
+  margin: 0 0 18px; max-width: 20ch; text-wrap: balance; }
+.lead { font-size: 1.15rem; color: var(--ink-2); max-width: 62ch; margin: 0 0 28px; }
+.acoes { display: flex; flex-wrap: wrap; gap: 12px; }
+.btn { display: inline-flex; align-items: center; min-height: 46px; padding: 0 22px;
+  border-radius: 10px; font-weight: 650; text-decoration: none; border: 1px solid var(--border);
+  background: var(--card); color: var(--ink); transition: filter .15s, background .15s; }
+.btn:hover { background: var(--muted); }
+.btn.primario { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+.btn.primario:hover { filter: brightness(1.1); background: var(--primary); }
+section { padding: 44px 0; }
+h2 { font-size: 1.6rem; letter-spacing: -.015em; margin: 0 0 8px; }
+.sub { color: var(--ink-2); margin: 0 0 26px; max-width: 68ch; }
+.grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+  padding: 18px 20px; }
+.card h3 { margin: 0 0 6px; font-size: 1.02rem; }
+.card p { margin: 0; color: var(--ink-2); font-size: .95rem; }
+.passos { counter-reset: passo; list-style: none; padding: 0; margin: 0;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
+.passos li { counter-increment: passo; background: var(--card); border: 1px solid var(--border);
+  border-radius: 12px; padding: 18px 20px 18px 62px; position: relative; }
+.passos li::before { content: counter(passo); position: absolute; left: 18px; top: 18px;
+  width: 30px; height: 30px; border-radius: 50%; background: var(--primary);
+  color: var(--on-primary); font-weight: 700; display: grid; place-items: center; }
+.passos b { display: block; }
+.passos span { color: var(--ink-2); font-size: .95rem; }
+.moldura { border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
+  background: var(--card); }
+.moldura .topo { display: flex; justify-content: space-between; align-items: center;
+  flex-wrap: wrap; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--border);
+  font-size: .9rem; color: var(--ink-2); }
+.moldura iframe { display: block; width: 100%; height: 680px; border: 0; }
+.destaque { border-left: 4px solid var(--primary); }
+ul.lista { margin: 0; padding-left: 20px; color: var(--ink-2); }
+ul.lista li { margin-bottom: 6px; }
+pre { background: var(--muted); border: 1px solid var(--border); border-radius: 10px;
+  padding: 14px 16px; overflow-x: auto; font-size: .9rem; margin: 0;
+  font-family: Consolas, "Cascadia Mono", monospace; }
+footer { border-top: 1px solid var(--border); padding: 26px 0 40px; color: var(--ink-2);
+  font-size: .9rem; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+@media (max-width: 640px) { nav a { margin-left: 0; margin-right: 16px; } .moldura iframe { height: 560px; } }
+</style>
+</head>
+<body>
+<header class="barra">
+  <div class="wrap">
+    <span class="marca">Auditoria de Internações</span>
+    <nav aria-label="Seções da página">
+      <a href="#recursos">Recursos</a>
+      <a href="#funcionamento">Como funciona</a>
+      <a href="#privacidade">Privacidade</a>
+      <a href="demo.html">Demonstração</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap heroi">
+    <p class="sobre">Auditoria concorrente de internações</p>
+    <h1>Do PDF do censo ao painel de acompanhamento</h1>
+    <p class="lead">O programa lê o relatório diário de pacientes internados, compara com o dia
+      anterior e mantém uma planilha e um painel com prioridades, tempo de internação, guias e
+      pendências. Tudo roda no próprio computador, sem internet.</p>
+    <div class="acoes">
+      <a class="btn primario" href="demo.html">Abrir a demonstração</a>
+      <a class="btn" href="#funcionamento">Ver como funciona</a>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="moldura">
+      <div class="topo"><span>Painel com dados fictícios (hospital, convênios e pacientes inventados)</span>
+        <a href="demo.html">Abrir em tela cheia</a></div>
+      <iframe src="demo.html" title="Demonstração do painel com dados fictícios" loading="lazy"></iframe>
+    </div>
+  </div>
+
+  <section id="recursos">
+    <div class="wrap">
+      <h2>O que o programa faz</h2>
+      <p class="sub">A leitura é feita por regras fixas e conferida contra os totais do próprio
+        relatório. Um PDF que não confere não entra na planilha.</p>
+      <div class="grade">
+        <div class="card"><h3>Leitura do censo em PDF</h3>
+          <p>Extrai convênio, unidade, atendimento, paciente, data de internação, dias, guia,
+            validade, leito e médico. Confere a quantidade de pacientes e a soma de dias com os
+            totais informados no relatório.</p></div>
+        <div class="card"><h3>Comparação entre censos</h3>
+          <p>Identifica quem entrou, quem saiu, quem mudou de unidade e quem mudou de faixa de
+            permanência. Nenhuma linha é excluída: quem sai fica marcado como fora do censo.</p></div>
+        <div class="card"><h3>Prioridade de acompanhamento</h3>
+          <p>Classifica cada internado em alta, média ou baixa, somando pontos por longa
+            permanência, UTI, problema na guia e pendência em aberto. O motivo fica registrado.</p></div>
+        <div class="card"><h3>Pendências e huddle</h3>
+          <p>Pendências com tipo (assistencial, administrativa ou barreira à alta), responsável e
+            datas. Encaminhamentos da reunião diária com prazo e marcação de atraso.</p></div>
+        <div class="card"><h3>Escrita pelo painel</h3>
+          <p>Clicar em um paciente abre uma janela para escrever diagnóstico, parecer, OPME, home
+            care e pendências. O que é salvo vai para a planilha, e o que é escrito na planilha
+            aparece no painel.</p></div>
+        <div class="card"><h3>Indicadores mensais</h3>
+          <p>Pacientes-dia, admissões, saídas, permanência média, percentual em longa permanência,
+            pendências abertas e resolvidas e tempo médio de resolução.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="funcionamento">
+    <div class="wrap">
+      <h2>Como funciona no dia a dia</h2>
+      <p class="sub">A pasta de uso tem apenas três itens à vista: a pasta de PDFs, o painel e a
+        planilha. O restante fica guardado em uma subpasta.</p>
+      <ol class="passos">
+        <li><b>Colocar o PDF na pasta</b><span>O relatório do censo vai para a pasta PDFs, com
+          qualquer nome. A data é lida de dentro do arquivo.</span></li>
+        <li><b>Clicar em Atualizar agora</b><span>O painel chama o programa, que valida o PDF, faz
+          backup da planilha, atualiza os dados e guarda o PDF por data.</span></li>
+        <li><b>Acompanhar e anotar</b><span>O painel mostra a lista do dia por prioridade. As
+          anotações podem ser feitas no próprio painel ou direto na planilha.</span></li>
+      </ol>
+      <div style="height:18px"></div>
+      <pre>CensoHospitalar\
+  PDFs\                     relatórios do censo (entrada)
+  painel.html               painel interativo
+  censo_internacoes.xlsx    planilha de acompanhamento
+  sistema\                  programa, configuração, backups e registros</pre>
+    </div>
+  </section>
+
+  <section id="privacidade">
+    <div class="wrap">
+      <h2>Privacidade dos dados</h2>
+      <p class="sub">Dados de saúde são dados pessoais sensíveis. O programa foi construído para
+        que eles não saiam do computador onde é usado.</p>
+      <div class="card destaque">
+        <ul class="lista">
+          <li>Não usa internet, serviço externo nem inteligência artificial para ler os relatórios.</li>
+          <li>A planilha, o painel, os backups e os registros ficam somente na pasta local.</li>
+          <li>O modo de edição do painel atende apenas o próprio computador (endereço 127.0.0.1)
+            e exige um código criado a cada sessão para gravar.</li>
+          <li>Esta página e a demonstração usam exclusivamente dados fictícios.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">Auditoria de Internações. Página de apresentação com dados fictícios; nenhum
+    dado real de paciente, hospital ou convênio é exibido aqui.</div>
+</footer>
+</body>
+</html>
